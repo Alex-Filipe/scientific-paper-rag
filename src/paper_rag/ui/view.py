@@ -5,7 +5,15 @@ from collections.abc import Callable, Iterable, Iterator, Set
 from dataclasses import dataclass, field, fields
 from typing import Literal
 
-from paper_rag.models import Answer, AnswerStatus, Citation, DocumentInfo, ServiceConfig, Step
+from paper_rag.models import (
+    Answer,
+    AnswerStatus,
+    Citation,
+    DocumentInfo,
+    ServiceConfig,
+    Step,
+    SyncReport,
+)
 from paper_rag.numbers import NUMBER, claimed_readings, number_readings
 from paper_rag.ui.client import AnswerEvent, ErrorEvent, StepEvent, StreamEvent, TokenEvent
 
@@ -241,9 +249,47 @@ def hidden_sources_label(answer: Answer) -> str:
     return f"{count} {noun} · ligue “Mostrar fontes” na barra lateral para ver os trechos"
 
 
+def display_title(title: str) -> str:
+    """Titles taken from file names read better with spaces (`He_Deep_Residual` → `He Deep…`)."""
+    return " ".join(title.replace("_", " ").split())
+
+
 def document_label(document: DocumentInfo) -> str:
-    pages = f"{document.pages} p. · " if document.pages is not None else ""
-    return f"**{escape_markdown(document.title)}** · {pages}{document.chunks} trechos"
+    pages = f" · {document.pages} p." if document.pages is not None else ""
+    return f"**{escape_markdown(display_title(document.title))}**{pages}"
+
+
+def document_help(document: DocumentInfo) -> str:
+    return f"{document.source} · {document.chunks} trechos no índice"
+
+
+def sync_help(folder: str) -> str:
+    return (
+        f"Lê a pasta `{folder}`: indexa os arquivos novos ou alterados, pula os que não mudaram "
+        "e tira do índice os que saíram da pasta."
+    )
+
+
+def sync_summary(report: SyncReport) -> str:
+    counts = (
+        (len(report.added), "novo", "novos"),
+        (len(report.updated), "atualizado", "atualizados"),
+        (len(report.removed), "removido", "removidos"),
+        (len(report.unchanged), "sem mudança", "sem mudança"),
+    )
+    parts = [f"{count} {one if count == 1 else many}" for count, one, many in counts if count]
+    return "Pasta sincronizada: " + (", ".join(parts) if parts else "nenhum arquivo") + "."
+
+
+def sync_failures(report: SyncReport) -> str | None:
+    if not report.failed:
+        return None
+    lines = "\n".join(
+        f"- {escape_markdown(failure.source)}: {escape_markdown(failure.error)}"
+        for failure in report.failed
+    )
+    files = "arquivo" if len(report.failed) == 1 else "arquivos"
+    return f"Não consegui ler {len(report.failed)} {files}:\n{lines}"
 
 
 def model_lines(config: ServiceConfig) -> list[str]:

@@ -1,5 +1,6 @@
 import json
 from collections.abc import Callable
+from pathlib import Path
 
 from conftest import ServiceFactory, make_pdf
 from fastapi.testclient import TestClient
@@ -98,6 +99,26 @@ def test_documents_lists_each_indexed_document(make_service: ServiceFactory) -> 
         ("resnet", "resnet.pdf", 2, 2),
     ]
     assert all(len(doc["document_id"]) == 16 for doc in documents)
+
+
+def test_sync_mirrors_the_configured_papers_folder(
+    tmp_path: Path, make_service: ServiceFactory
+) -> None:
+    folder = tmp_path / "papers"
+    folder.mkdir()
+    (folder / "resnet.md").write_text("Residual learning.", encoding="utf-8")
+    client = TestClient(create_app(make_service(papers_dir=folder)))
+
+    response = client.post("/documents/sync")
+
+    assert response.status_code == 200
+    assert response.json()["added"] == ["resnet.md"]
+    assert client.get("/config").json()["papers_dir"] == str(folder)
+    assert [doc["source"] for doc in client.get("/documents").json()] == ["resnet.md"]
+    unset = make_client(make_service).post("/documents/sync")
+    assert unset.status_code == 400 and "RAG_PAPERS_DIR" in unset.json()["detail"]
+    missing = TestClient(create_app(make_service(papers_dir=tmp_path / "nowhere")))
+    assert missing.post("/documents/sync").status_code == 400
 
 
 def test_config_describes_the_service_settings(make_service: ServiceFactory) -> None:

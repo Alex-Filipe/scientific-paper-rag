@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from pathlib import Path
 
 import httpx
 import pytest
@@ -6,7 +7,7 @@ from conftest import ServiceFactory, make_pdf
 from fastapi.testclient import TestClient
 
 from paper_rag.api import create_app
-from paper_rag.models import AnswerStatus, Step
+from paper_rag.models import AnswerStatus, Step, SyncFailure
 from paper_rag.service import RagService
 from paper_rag.ui.client import (
     AnswerEvent,
@@ -80,6 +81,21 @@ def test_client_reads_config_documents_and_uploads(make_service: ServiceFactory)
     assert client.config().generation_backend == "extractive"
     [document] = client.documents()
     assert (document.title, document.source, document.pages) == ("resnet", "resnet.pdf", 2)
+
+
+def test_client_syncs_the_papers_folder(tmp_path: Path, make_service: ServiceFactory) -> None:
+    folder = tmp_path / "papers"
+    folder.mkdir()
+    (folder / "resnet.md").write_text("Residual learning.", encoding="utf-8")
+    (folder / "empty.md").write_text("  ", encoding="utf-8")
+    client = api(make_service(papers_dir=folder))
+
+    report = client.sync()
+
+    assert report.added == ("resnet.md",)
+    assert [failure.source for failure in report.failed] == ["empty.md"]
+    assert isinstance(report.failed[0], SyncFailure)
+    assert client.config().papers_dir == str(folder)
 
 
 def test_client_streams_steps_tokens_and_the_final_answer(

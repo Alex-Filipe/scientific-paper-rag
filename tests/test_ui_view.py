@@ -1,6 +1,15 @@
 from dataclasses import asdict, dataclass
 
-from paper_rag.models import Answer, AnswerStatus, Citation, DocumentInfo, ServiceConfig, Step
+from paper_rag.models import (
+    Answer,
+    AnswerStatus,
+    Citation,
+    DocumentInfo,
+    ServiceConfig,
+    Step,
+    SyncFailure,
+    SyncReport,
+)
 from paper_rag.ui import view
 from paper_rag.ui.client import AnswerEvent, ErrorEvent, StepEvent, TokenEvent
 
@@ -134,8 +143,10 @@ def test_document_and_model_descriptions() -> None:
     pdf = DocumentInfo("id", "Deep_Residual", "resnet.pdf", 42, 9)
     text = DocumentInfo("id", "Notas", "notes.md", 1, None)
 
-    assert view.document_label(pdf) == r"**Deep\_Residual** · 9 p. · 42 trechos"
-    assert view.document_label(text) == "**Notas** · 1 trechos"
+    assert view.document_label(pdf) == "**Deep Residual** · 9 p."
+    assert view.document_label(text) == "**Notas**"
+    assert view.document_help(pdf) == "resnet.pdf · 42 trechos no índice"
+    assert view.display_title(" He_Deep__Residual ") == "He Deep Residual"
     assert view.model_lines(config(grader_model="qwen2.5:7b-instruct")) == [
         "Geração: **ollama** · `qwen2.5:1.5b-instruct`",
         "Avaliador (grade): `qwen2.5:7b-instruct`",
@@ -151,6 +162,17 @@ def test_document_and_model_descriptions() -> None:
     assert view.model_lines(config(pdf_parser="docling", index_references=True))[-1] == (
         "Leitura de PDF: docling"
     )
+
+
+def test_sync_messages_count_what_changed_and_list_failures() -> None:
+    report = SyncReport("papers", added=("a.pdf",), unchanged=("b.pdf", "c.pdf"), removed=("d",))
+    failed = SyncReport("papers", failed=(SyncFailure("x_1.pdf", "bad"),))
+
+    assert view.sync_summary(report) == "Pasta sincronizada: 1 novo, 1 removido, 2 sem mudança."
+    assert view.sync_summary(SyncReport("papers")) == "Pasta sincronizada: nenhum arquivo."
+    assert view.sync_failures(report) is None
+    assert view.sync_failures(failed) == "Não consegui ler 1 arquivo:\n- x\\_1.pdf: bad"
+    assert "`papers`" in view.sync_help("papers")
 
 
 def test_grade_warning_only_when_the_generator_grades() -> None:

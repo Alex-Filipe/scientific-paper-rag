@@ -10,6 +10,11 @@ def _env_bool(name: str, default: bool) -> bool:
     return value.strip().casefold() in {"1", "true", "yes", "on", "sim"}
 
 
+def _env_path(name: str) -> Path | None:
+    value = os.getenv(name, "").strip()
+    return Path(value) if value else None
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
     chroma_dir: Path = Path(".data/chroma")
@@ -39,6 +44,8 @@ class Settings:
     rerank: bool = False
     """Reorder the `candidate_k` fused candidates with a cross-encoder before the cut at top_k."""
     rerank_model: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+    papers_dir: Path | None = None
+    """Folder of papers that `POST /documents/sync` mirrors into the index."""
 
     @classmethod
     def from_environment(cls) -> "Settings":
@@ -65,4 +72,5 @@ class Settings:
             index_references=_env_bool("RAG_INDEX_REFERENCES", defaults.index_references),
             rerank=_env_bool("RAG_RERANK", defaults.rerank),
             rerank_model=os.getenv("RAG_RERANK_MODEL", defaults.rerank_model),
+            papers_dir=_env_path("RAG_PAPERS_DIR"),
         )

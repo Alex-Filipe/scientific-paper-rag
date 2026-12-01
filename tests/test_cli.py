@@ -88,6 +88,28 @@ def test_ingest_and_ask_commands(tmp_path: Path, monkeypatch: MonkeyPatch) -> No
     assert "[1]  Chunking" in answered.stdout
 
 
+def test_ingest_a_folder_syncs_it(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.setenv("RAG_CHROMA_DIR", str(tmp_path / "chroma"))
+    folder = tmp_path / "papers"
+    folder.mkdir()
+    (folder / "a.md").write_text("Chunking keeps context.", encoding="utf-8")
+    (folder / "b.md").write_text("   ", encoding="utf-8")
+
+    first = runner.invoke(app, ["ingest", str(folder)])
+
+    assert first.exit_code == 1
+    assert "added: 1 (a.md)" in first.stdout
+    assert "failed: b.md" in first.stderr
+
+    (folder / "b.md").unlink()
+    second = runner.invoke(app, ["ingest", str(folder)])
+    titled = runner.invoke(app, ["ingest", str(folder), "--title", "Papers"])
+
+    assert second.exit_code == 0
+    assert "unchanged: 1 (a.md)" in second.stdout
+    assert titled.exit_code == 2
+
+
 def test_ui_command_runs_streamlit_against_the_api(monkeypatch: MonkeyPatch) -> None:
     calls: list[tuple[list[str], dict[str, str]]] = []
 

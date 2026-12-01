@@ -75,6 +75,18 @@ def create_app(service: RagService | None = None) -> FastAPI:
                 raise HTTPException(status_code=400, detail=str(error)) from error
         return {"filename": filename, "chunks_created": count}
 
+    @application.post("/documents/sync")
+    def sync_documents() -> dict[str, object]:
+        """Mirror `RAG_PAPERS_DIR` into the index: new and changed files in, removed files out."""
+        folder = rag.settings.papers_dir
+        if folder is None:
+            raise HTTPException(status_code=400, detail="Set RAG_PAPERS_DIR to sync a folder")
+        try:
+            report = rag.sync_folder(folder)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+        return report.to_dict()
+
     @application.post("/questions")
     def ask_question(request: QuestionRequest) -> dict[str, object]:
         try:

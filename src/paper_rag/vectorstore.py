@@ -37,6 +37,9 @@ class ChunkIndex:
                 list(chunks), ids=[str(chunk.metadata["chunk_id"]) for chunk in chunks]
             )
 
+    def delete_document(self, document_id: str) -> None:
+        self.store.delete(where={"document_id": document_id})
+
     def all_chunks(self) -> list[Document]:
         stored = self.store.get(include=["documents", "metadatas"])
         return [

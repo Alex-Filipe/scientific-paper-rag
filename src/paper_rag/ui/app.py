@@ -11,7 +11,7 @@ import httpx
 import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
 
-from paper_rag.models import AnswerStatus, Step
+from paper_rag.models import AnswerStatus, ServiceConfig, Step
 from paper_rag.ui import view
 from paper_rag.ui.client import DEFAULT_API_URL, ApiClient, ApiError
 
@@ -48,6 +48,8 @@ def api_client() -> ApiClient:
 
 
 def sidebar(client: ApiClient) -> QuestionOptions | None:
+    """What the reader uses stays on top (papers, sources, new chat); the answer settings and
+    the description of the system are folded, since few people change or read them."""
     with st.sidebar:
         st.header("Paper RAG")
         try:
@@ -56,44 +58,17 @@ def sidebar(client: ApiClient) -> QuestionOptions | None:
             st.error(str(error), icon=":material/cloud_off:")
             st.caption("Suba a API em outro terminal com `paper-rag serve` e recarregue a página.")
             return None
-        st.caption(f"API em {client.base_url}")
-
-        st.subheader("Artigos")
-        upload_form(client)
-        try:
-            documents = client.documents()
-        except ApiError as error:
-            st.error(str(error))
-            documents = []
-        if documents:
-            for document in documents:
-                st.markdown(view.document_label(document), help=document.source)
-        else:
-            st.caption("Nenhum artigo indexado ainda.")
-
-        st.subheader("Modelo")
-        for line in view.model_lines(config):
-            st.caption(line)
-
-        st.subheader("Pergunta")
-        top_k = st.slider("Trechos recuperados (top-k)", 1, MAX_TOP_K, min(config.top_k, MAX_TOP_K))
         has_llm = config.model is not None
-        no_llm = "Sem LLM na API (modo extrativo)." if not has_llm else None
-        grade = st.toggle(
-            "Avaliar trechos",
-            value=config.grade_documents and has_llm,
-            disabled=not has_llm,
-            help=no_llm or "Nó grade: o LLM julga cada trecho antes da geração.",
-        )
-        if grade and (warning := view.grade_warning(config)):
-            st.caption(warning)
-        validate = st.toggle(
-            "Validar números",
-            value=config.validate_numbers,
-            disabled=not has_llm,
-            help=no_llm
-            or "Nó validate: descarta a resposta se um número não estiver nos trechos citados.",
-        )
+
+        st.subheader("Seus artigos")
+        listing = st.container()  # filled after the actions, so it already shows their result
+        if config.papers_dir:
+            sync_button(client, config.papers_dir)
+        with st.popover("Adicionar artigo", icon=":material/add:"):
+            upload_form(client)
+        with listing:
+            document_list(client, config)
+
         st.toggle(
             "Mostrar fontes",
             value=False,
@@ -107,14 +82,73 @@ def sidebar(client: ApiClient) -> QuestionOptions | None:
                 "descarta ou não confere a resposta, os trechos aparecem sempre."
             ),
         )
-        if st.button("Limpar conversa", icon=":material/delete_sweep:"):
+        if st.button("Nova conversa", icon=":material/add_comment:"):
             st.session_state.turns = []
+
+        with st.expander("Ajustes da resposta", icon=":material/tune:"):
+            top_k = st.slider(
+                "Trechos por resposta",
+                1,
+                MAX_TOP_K,
+                min(config.top_k, MAX_TOP_K),
+                help="Quantos trechos da busca vão para o modelo (top-k).",
+            )
+            no_llm = "Sem LLM na API (modo extrativo)." if not has_llm else None
+            grade = st.toggle(
+                "Avaliar trechos",
+                value=config.grade_documents and has_llm,
+                disabled=not has_llm,
+                help=no_llm or "Nó grade: o LLM julga cada trecho antes da geração.",
+            )
+            if grade and (warning := view.grade_warning(config)):
+                st.caption(warning)
+            validate = st.toggle(
+                "Validar números",
+                value=config.validate_numbers,
+                disabled=not has_llm,
+                help=no_llm
+                or "Nó validate: descarta a resposta se um número não estiver nos trechos citados.",
+            )
+
+        with st.expander("Sobre o sistema", icon=":material/info:"):
+            for line in view.model_lines(config):
+                st.caption(line)
+            if config.papers_dir:
+                st.caption(f"Pasta de artigos: `{config.papers_dir}`")
+            st.caption(f"API em {client.base_url}")
     return QuestionOptions(top_k=top_k, grade_documents=grade, validate_numbers=validate)
+
+
+def document_list(client: ApiClient, config: ServiceConfig) -> None:
+    try:
+        documents = client.documents()
+    except ApiError as error:
+        st.error(str(error))
+        return
+    for document in documents:
+        st.markdown(view.document_label(document), help=view.document_help(document))
+    if not documents:
+        hint = "coloque PDFs na pasta e sincronize" if config.papers_dir else "adicione um PDF"
+        st.caption(f"Nenhum artigo indexado ainda: {hint}.")
+
+
+def sync_button(client: ApiClient, folder: str) -> None:
+    if not st.button("Sincronizar pasta", icon=":material/sync:", help=view.sync_help(folder)):
+        return
+    with st.spinner("Sincronizando a pasta…"):
+        try:
+            report = client.sync()
+        except ApiError as error:
+            st.error(str(error))
+            return
+    st.toast(view.sync_summary(report), icon=":material/check:")
+    if failures := view.sync_failures(report):
+        st.warning(failures)
 
 
 def upload_form(client: ApiClient) -> None:
     with st.form("upload", clear_on_submit=True, border=False):
-        file = st.file_uploader("Enviar artigo", type=["pdf", "txt", "md"])
+        file = st.file_uploader("Arquivo PDF, TXT ou MD", type=["pdf", "txt", "md"])
         submitted = st.form_submit_button("Indexar", icon=":material/upload_file:")
     if not submitted or file is None:
         return

@@ -28,7 +28,7 @@ opcional e só entra no grafo quando ligado ([Reranker](#reranker-cross-encoder)
 | `generation.py` | Prompts, fábrica de modelos de chat, validação de citações e modo extrativo |
 | `numbers.py` | Leitura de números (`4,49`/`4.49`, `50k`) usada pelo `validate` e pela tela, sem LangChain |
 | `graph.py` | Grafo LangGraph corretivo |
-| `service.py` | `RagService`: ingestão, busca, `ask` e `stream`, usado por CLI, API e avaliação |
+| `service.py` | `RagService`: ingestão (arquivo, texto ou pasta espelhada com `sync_folder`), busca, `ask` e `stream`, usado por CLI, API e avaliação |
 | `models.py` | Resposta estruturada: texto, status, citações (com página) e passos do grafo |
 | `api.py` / `cli.py` | Portas de entrada; a API expõe streaming por Server-Sent Events |
 | `ui/` | Tela Streamlit: `client.py` (cliente `httpx` e parser do SSE), `view.py` (lógica de apresentação sem Streamlit) e `app.py` (a tela) |
@@ -254,9 +254,30 @@ o ganho é otimista. A checagem não pega números copiados da linha errada do t
 pela API, como faria um front-end separado.
 
 ```text
-barra lateral: GET /config, GET /documents, POST /documents/upload, top-k e chaves por pergunta
+barra lateral: GET /config, GET /documents, POST /documents/sync, POST /documents/upload,
+               mostrar fontes, nova conversa | recolhidos: ajustes da resposta, sobre o sistema
 chat:          POST /questions/stream -> step (st.status) -> token (st.write_stream) -> answer
 ```
+
+- **Barra lateral enxuta:** no topo, só o que se usa sempre: artigos (título sem `_`, com página;
+  origem e nº de trechos na dica), "Sincronizar pasta" (só com `RAG_PAPERS_DIR`), "Adicionar
+  artigo" (o upload, num `st.popover`), "Mostrar fontes" e "Nova conversa". Trechos por resposta
+  (top-k) e as chaves "avaliar trechos" e "validar números" ficam em "Ajustes da resposta", e
+  modelo, busca, reordenação, leitura de PDF, pasta e endereço da API em "Sobre o sistema", ambos
+  recolhidos. Antes, tudo vinha aberto com o mesmo peso, e o maior bloco era a descrição técnica,
+  só de leitura. A lista de artigos é desenhada depois dos botões (num `st.container` reservado no
+  topo), para já mostrar o resultado de uma sincronização ou upload na mesma execução.
+- **Pasta de artigos (espelho):** `RagService.sync_folder`, usado por `paper-rag ingest <pasta>` e
+  por `POST /documents/sync` (pasta de `RAG_PAPERS_DIR`), lê os `.pdf`, `.txt` e `.md` da pasta e
+  subpastas (sem os ocultos). A origem de cada documento é o caminho relativo à pasta, igual ao
+  nome de um upload do mesmo arquivo, que é substituído em vez de duplicado; uma cópia ingerida
+  antes pelo caminho absoluto (`paper-rag ingest arquivo.pdf`) também sai. Cada trecho guarda a
+  pasta (`folder`) e uma impressão digital (`fingerprint`: sha256 do arquivo, parser, tamanho e
+  sobreposição dos trechos e se a bibliografia entra), e um arquivo com a mesma impressão é
+  pulado, sem converter o PDF de novo. Documentos dessa pasta cujo arquivo sumiu saem do índice;
+  uploads e documentos de outras pastas nunca. Um arquivo ilegível vai para `failed` e não para os
+  outros (a CLI sai com código 1). A sincronização roda dentro da requisição: com Docling, cada
+  artigo novo leva ~10 s, e o cliente da tela espera sem limite de leitura.
 
 - **SSE por POST:** o `EventSource` do navegador só faz GET, então `client.py` lê o
   `text/event-stream` da resposta `httpx` linha a linha (`parse_sse`, regras do WHATWG: `event:`,
@@ -536,3 +557,5 @@ medir qualidade em artigos reais.
    [limitações](#leitura-de-pdf-docling)).
 3. Reranker: medir a versão quantizada do mmarco (119 MB, só ARM) e, com um dataset maior,
    ajustar um reranker para artigos científicos.
+4. Ingestão fora da requisição: upload e sincronização da pasta como tarefa em segundo plano, com
+   progresso na tela (hoje uma pasta com muitos PDFs novos segura a requisição por minutos).

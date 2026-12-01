@@ -76,6 +76,33 @@ class ServiceConfig:
     """Cross-encoder of the rerank node; None when reranking is off."""
     candidate_k: int = 20
     """Candidates per ranker in the hybrid search; the reranker reorders this many fused ones."""
+    papers_dir: str | None = None
+    """Folder that `POST /documents/sync` mirrors into the index; None when not configured."""
+
+
+@dataclass(frozen=True, slots=True)
+class SyncFailure:
+    source: str
+    error: str
+
+
+@dataclass(frozen=True, slots=True)
+class SyncReport:
+    """Result of mirroring a folder into the index (`paper-rag ingest <folder>`, `/documents/sync`).
+
+    Sources are paths relative to the folder. `unchanged` files had the same content and
+    ingestion settings as their indexed version, so they were not parsed again.
+    """
+
+    folder: str
+    added: tuple[str, ...] = ()
+    updated: tuple[str, ...] = ()
+    unchanged: tuple[str, ...] = ()
+    removed: tuple[str, ...] = ()
+    failed: tuple[SyncFailure, ...] = ()
+
+    def to_dict(self) -> dict[str, object]:
+        return asdict(self)
 
 
 @dataclass(frozen=True, slots=True)

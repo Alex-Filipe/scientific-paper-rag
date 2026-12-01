@@ -87,6 +87,17 @@ def make_document_id(source: str, title: str) -> str:
     return hashlib.sha256(f"{source}:{title}".encode()).hexdigest()[:16]
 
 
+def paper_files(folder: Path) -> list[Path]:
+    """Supported files under a folder, recursively, skipping hidden files and folders."""
+    return sorted(
+        path
+        for path in folder.rglob("*")
+        if path.is_file()
+        and path.suffix.casefold() in SUPPORTED_SUFFIXES
+        and not any(part.startswith(".") for part in path.relative_to(folder).parts)
+    )
+
+
 def load_file(path: Path, parser: PdfParser | str = PdfParser.PYPDF) -> list[Document]:
     """Load a file into LangChain documents; PDFs yield at least one document per page."""
     return PaperLoader(path, parser).load()

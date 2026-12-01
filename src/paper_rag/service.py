@@ -1,4 +1,5 @@
-from collections.abc import Iterator, Sequence
+import hashlib
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, cast
@@ -10,17 +11,37 @@ from langchain_core.runnables import RunnableConfig
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langgraph.graph.state import CompiledStateGraph
 
-from paper_rag.documents import PdfParser, load_file, make_splitter, split_into_chunks
+from paper_rag.documents import (
+    PdfParser,
+    load_file,
+    make_document_id,
+    make_splitter,
+    paper_files,
+    split_into_chunks,
+)
 from paper_rag.embeddings import create_embeddings
 from paper_rag.generation import GenerationBackend, create_chat_model, create_grader_model
 from paper_rag.graph import RagNodes, RagState, build_graph
-from paper_rag.models import Answer, AnswerStatus, Citation, DocumentInfo, ServiceConfig, Step
+from paper_rag.models import (
+    Answer,
+    AnswerStatus,
+    Citation,
+    DocumentInfo,
+    ServiceConfig,
+    Step,
+    SyncFailure,
+    SyncReport,
+)
 from paper_rag.rerank import CrossEncoderReranker, Reranker
 from paper_rag.retrieval import HybridSearch, RetrievalMode
 from paper_rag.settings import Settings
 from paper_rag.vectorstore import ChunkIndex
 
 EXCERPT_CHARS = 280
+FOLDER_KEY = "folder"
+"""Chunk metadata: resolved folder a document was synced from (absent for uploads)."""
+FINGERPRINT_KEY = "fingerprint"
+"""Chunk metadata: file content and ingestion settings when the document was synced."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +78,69 @@ class RagService:
             load_file(path, self.settings.pdf_parser),
             title=title or path.stem,
             source=source or str(path.resolve()),
+        )
+
+    def sync_folder(self, folder: Path) -> SyncReport:
+        """Mirror a folder into the index.
+
+        New or changed files are ingested, unchanged ones are skipped (same fingerprint, so a
+        Docling conversion is not redone) and documents synced from this folder whose file is
+        gone are removed. Uploads and single files ingested by path are never removed. A file's
+        source is its path relative to the folder, the same as an upload of that file name, so
+        syncing replaces such an upload instead of duplicating it. One unreadable file is
+        reported in `failed` and does not stop the others.
+        """
+        root = folder.expanduser().resolve()
+        if not root.is_dir():
+            raise ValueError(f"Papers folder not found: {folder}")
+        indexed = self._indexed_sources()
+        files = paper_files(root)
+        added: list[str] = []
+        updated: list[str] = []
+        unchanged: list[str] = []
+        failed: list[SyncFailure] = []
+        for path in files:
+            source = path.relative_to(root).as_posix()
+            current = indexed.get(source)
+            try:
+                fingerprint = self._fingerprint(path)
+                if (
+                    current is not None
+                    and current.get(FINGERPRINT_KEY) == fingerprint
+                    and current.get(FOLDER_KEY) == str(root)
+                ):
+                    unchanged.append(source)
+                    continue
+                self._ingest(
+                    load_file(path, self.settings.pdf_parser),
+                    title=path.stem,
+                    source=source,
+                    extra={FOLDER_KEY: str(root), FINGERPRINT_KEY: fingerprint},
+                )
+            except Exception as error:  # one unreadable file must not stop the sync
+                failed.append(SyncFailure(source, str(error) or type(error).__name__))
+                continue
+            (updated if current is not None else added).append(source)
+            stale = [current] if current is not None else []
+            # The same file ingested earlier by its absolute path (`paper-rag ingest file.pdf`).
+            stale += [legacy] if (legacy := indexed.get(str(path.resolve()))) is not None else []
+            new_id = make_document_id(source, path.stem)
+            for old in stale:
+                if old["document_id"] != new_id:
+                    self.search.index.delete_document(str(old["document_id"]))
+        present = {path.relative_to(root).as_posix() for path in files}
+        removed: list[str] = []
+        for source, metadata in sorted(indexed.items()):
+            if metadata.get(FOLDER_KEY) == str(root) and source not in present:
+                self.search.index.delete_document(str(metadata["document_id"]))
+                removed.append(source)
+        return SyncReport(
+            folder=str(root),
+            added=tuple(added),
+            updated=tuple(updated),
+            unchanged=tuple(unchanged),
+            removed=tuple(removed),
+            failed=tuple(failed),
         )
 
     def retrieve(self, question: str, top_k: int) -> list[Document]:
@@ -107,6 +191,7 @@ class RagService:
             index_references=settings.index_references,
             rerank_model=self.reranker.model_name if self.reranker else None,
             candidate_k=self.search.candidate_k,
+            papers_dir=str(settings.papers_dir) if settings.papers_dir else None,
         )
 
     def ask(
@@ -178,7 +263,14 @@ class RagService:
                 final_state = cast(dict[str, Any], chunk)
         yield {"event": "answer", "data": _to_answer(final_state).to_dict()}
 
-    def _ingest(self, pages: list[Document], *, title: str, source: str) -> int:
+    def _ingest(
+        self,
+        pages: list[Document],
+        *,
+        title: str,
+        source: str,
+        extra: Mapping[str, str] | None = None,
+    ) -> int:
         chunks = split_into_chunks(
             pages,
             title=title,
@@ -186,8 +278,26 @@ class RagService:
             splitter=self.splitter,
             skip_references=not self.settings.index_references,
         )
+        for chunk in chunks:
+            chunk.metadata.update(extra or {})
         self.search.index.replace_document(str(chunks[0].metadata["document_id"]), chunks)
         return len(chunks)
+
+    def _indexed_sources(self) -> dict[str, dict[str, Any]]:
+        """First chunk's metadata of each indexed document, by source."""
+        indexed: dict[str, dict[str, Any]] = {}
+        for metadata in self.search.index.all_metadata():
+            indexed.setdefault(str(metadata.get("source", "")), metadata)
+        return indexed
+
+    def _fingerprint(self, path: Path) -> str:
+        """File content plus the settings that shape its chunks; equal means nothing to redo."""
+        settings = self.settings
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        return (
+            f"{digest}:{settings.pdf_parser}:{settings.chunk_size}/{settings.chunk_overlap}"
+            f":references={settings.index_references}"
+        )
 
     def _initial_state(
         self,

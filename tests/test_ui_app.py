@@ -47,11 +47,39 @@ def test_sidebar_lists_documents_and_settings(service: RagService) -> None:
     assert not app.exception
     assert not app.main.markdown  # nothing stray (Streamlit "magic" renders bare strings)
     sidebar = texts(app.sidebar.markdown)
-    assert r"**Deep Residual Learning** · 1 trechos" in sidebar
+    assert "**Deep Residual Learning**" in sidebar
     assert "Geração: **extractive** (sem LLM)" in texts(app.sidebar.caption)
+    assert [expander.label for expander in app.sidebar.expander] == [
+        "Ajustes da resposta",
+        "Sobre o sistema",
+    ]
     assert app.sidebar.slider[0].value == 4
-    assert [toggle.label for toggle in app.sidebar.toggle][-1] == "Mostrar fontes"
+    assert [toggle.label for toggle in app.sidebar.toggle] == [
+        "Mostrar fontes",
+        "Avaliar trechos",
+        "Validar números",
+    ]
     assert [toggle.disabled for toggle in app.sidebar.toggle] == [True, True, True]
+    assert "Sincronizar pasta" not in [button.label for button in app.sidebar.button]
+
+
+def test_sync_button_indexes_the_papers_folder(
+    tmp_path: Path, make_service: ServiceFactory
+) -> None:
+    folder = tmp_path / "papers"
+    folder.mkdir()
+    (folder / "bert.md").write_text("BERT pre-trains bidirectional transformers.", encoding="utf-8")
+    app = screen(make_service(papers_dir=folder))
+
+    assert "Nenhum artigo indexado ainda: coloque PDFs na pasta e sincronize." in texts(
+        app.sidebar.caption
+    )
+    [sync] = [button for button in app.sidebar.button if button.label == "Sincronizar pasta"]
+    sync.click().run()
+
+    assert not app.exception
+    assert "**bert**" in texts(app.sidebar.markdown)
+    assert [toast.value for toast in app.toast] == ["Pasta sincronizada: 1 novo."]
 
 
 def test_answer_replaces_tokens_and_shows_sources_on_request(
@@ -70,13 +98,13 @@ def test_answer_replaces_tokens_and_shows_sources_on_request(
     assert "**Validação:** Resposta com citações válidas: \\[1\\]." in shown
     assert app.session_state["turns"][0].answer.status == "answered"
     assert not app.toggle(key="show_sources").value
-    assert not app.expander
+    assert not app.main.expander
     assert "1 fonte oculta" in texts(app.caption)
     assert ":orange-background" not in shown
 
     app.toggle(key="show_sources").set_value(True).run()
 
-    labels = [expander.label for expander in app.expander]
+    labels = [expander.label for expander in app.main.expander]
     assert labels == ["[1] Deep Residual Learning · citada"]
     assert "ResNet-152 reaches :orange-background[**4.49**]% top-5 error." in texts(app.markdown)
     assert "fonte oculta" not in texts(app.caption)
@@ -94,7 +122,7 @@ def test_fallback_shows_the_discarded_draft(service: RagService, with_fake_llm: 
 
     app.chat_input[0].set_value("Qual o erro top-5?").run()
 
-    labels = [expander.label for expander in app.expander]
+    labels = [expander.label for expander in app.main.expander]
     assert labels[0] == "Resposta do modelo descartada pela validação"
     assert "Números sem suporte nos trechos citados (5.71)" in texts(app.caption)
     assert "Evidências mais relevantes encontradas" in texts(app.markdown)
@@ -117,7 +145,7 @@ def test_uncited_draft_replaces_the_evidence_with_a_warning(
     assert "O ResNet-152 chega a 4.49% de erro top-5." in shown
     assert "Evidências mais relevantes encontradas" not in shown
     assert ":orange-background" not in shown
-    labels = [expander.label for expander in app.expander]
+    labels = [expander.label for expander in app.main.expander]
     assert "Resposta do modelo descartada pela validação" not in labels
     assert "[1] Deep Residual Learning" in labels  # the warning tells the reader to check them
     assert app.status[0].label.endswith("resposta não verificada")

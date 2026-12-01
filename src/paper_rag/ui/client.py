@@ -11,12 +11,24 @@ from typing import Any, TypeVar
 
 import httpx
 
-from paper_rag.models import Answer, AnswerStatus, Citation, DocumentInfo, ServiceConfig, Step
+from paper_rag.models import (
+    Answer,
+    AnswerStatus,
+    Citation,
+    DocumentInfo,
+    ServiceConfig,
+    Step,
+    SyncFailure,
+    SyncReport,
+)
 
 DEFAULT_API_URL = "http://127.0.0.1:8000"
 T = TypeVar("T")
 # Generation with a local 7B grader takes ~15 s per question; reads wait well beyond that.
 DEFAULT_TIMEOUT = httpx.Timeout(10.0, read=300.0)
+# A sync converts every new paper in the request (~10 s each with Docling): no read limit.
+SYNC_TIMEOUT = httpx.Timeout(10.0, read=None)
+SYNC_LISTS = ("added", "updated", "unchanged", "removed")
 
 
 class ApiError(RuntimeError):
@@ -134,6 +146,19 @@ class ApiClient:
         """Ingest a file; returns the number of chunks created."""
         body = self._request("POST", "/documents/upload", files={"file": (filename, content)})
         return int(body["chunks_created"])
+
+    def sync(self) -> SyncReport:
+        """Mirror the API's papers folder (`RAG_PAPERS_DIR`) into the index."""
+        body = self._request("POST", "/documents/sync", timeout=SYNC_TIMEOUT)
+        failed = tuple(_build(SyncFailure, failure) for failure in body.get("failed", []))
+        return _build(
+            SyncReport,
+            {
+                **body,
+                **{key: tuple(body.get(key, [])) for key in SYNC_LISTS},
+                "failed": failed,
+            },
+        )
 
     def stream(
         self,

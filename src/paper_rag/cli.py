@@ -47,12 +47,33 @@ class GraphConfig(StrEnum):
 
 @app.command()
 def ingest(
-    path: Annotated[Path, typer.Argument(exists=True, dir_okay=False, readable=True)],
-    title: Annotated[str | None, typer.Option(help="Document title.")] = None,
+    path: Annotated[Path, typer.Argument(exists=True, readable=True)],
+    title: Annotated[str | None, typer.Option(help="Document title (single file only).")] = None,
 ) -> None:
-    """Ingest one PDF, Markdown, or text document."""
-    count = build_service().ingest_file(path, title=title)
-    typer.echo(f"Ingested {count} chunks from {path.name}.")
+    """Ingest one PDF, Markdown, or text document, or mirror a folder of them.
+
+    A folder is synced: new and changed files are ingested, unchanged ones are skipped and the
+    documents of files removed from the folder leave the index.
+    """
+    if not path.is_dir():
+        count = build_service().ingest_file(path, title=title)
+        typer.echo(f"Ingested {count} chunks from {path.name}.")
+        return
+    if title is not None:
+        raise typer.BadParameter("--title only applies to a single file", param_hint="--title")
+    report = build_service().sync_folder(path)
+    typer.echo(f"Synced {report.folder}:")
+    for label, sources in (
+        ("added", report.added),
+        ("updated", report.updated),
+        ("unchanged", report.unchanged),
+        ("removed", report.removed),
+    ):
+        typer.echo(f"  {label}: {len(sources)}" + (f" ({', '.join(sources)})" if sources else ""))
+    for failure in report.failed:
+        typer.echo(f"  failed: {failure.source}: {failure.error}", err=True)
+    if report.failed:
+        raise typer.Exit(code=1)
 
 
 @app.command()

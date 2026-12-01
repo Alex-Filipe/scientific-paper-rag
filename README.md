@@ -43,11 +43,18 @@ python -m pip install -e ".[dev]"
 ```
 
 ```bash
-paper-rag ingest data/artigo.pdf
+paper-rag ingest data/artigos/
 paper-rag ask "Qual é a principal contribuição do artigo?" --show-steps
 paper-rag evaluate evaluation/retrieval_baseline.json
 paper-rag serve
 ```
+
+O índice fica salvo (`.data/chroma`), então cada artigo é ingerido uma vez só. `paper-rag ingest`
+aceita um arquivo ou uma pasta. Com uma pasta, sincroniza o índice com ela (inclusive subpastas):
+indexa os arquivos novos ou alterados, pula os que não mudaram (pelo hash do conteúdo e das
+configurações de leitura, sem converter o PDF de novo) e tira do índice os documentos dessa pasta
+cujo arquivo foi apagado. Documentos enviados por upload ou ingeridos arquivo a arquivo nunca são
+removidos.
 
 API interativa: `http://127.0.0.1:8000/docs`.
 
@@ -57,6 +64,7 @@ API interativa: `http://127.0.0.1:8000/docs`.
 | `GET /config` | Configuração do serviço (só leitura): backend e modelo, avaliador, embeddings, leitura de PDF, reranker, `top_k` e chaves padrão |
 | `POST /documents` | Ingere texto (`title`, `text`, `source`) |
 | `POST /documents/upload` | Ingere um arquivo `.pdf`, `.txt` ou `.md`; reenviar o mesmo nome substitui a versão anterior |
+| `POST /documents/sync` | Sincroniza a pasta de `RAG_PAPERS_DIR`, como `paper-rag ingest <pasta>`, e devolve o que foi adicionado, atualizado, mantido, removido ou falhou |
 | `POST /questions` | Resposta estruturada: texto, status, citações (página, seção, trecho inteiro em `text`, início em `excerpt` e, com o reranker, `search_rank` e `rerank_score`) e passos do grafo |
 | `POST /questions/stream` | Mesmo fluxo via Server-Sent Events: `step`, `token` e `answer` (o `answer` final prevalece sobre os tokens) |
 
@@ -66,8 +74,11 @@ As duas rotas de pergunta aceitam, além de `question` e `top_k`, as chaves opci
 
 ## Tela (Streamlit)
 
-Chat sobre a API: barra lateral com os artigos indexados, upload, modelo (só leitura), top-k e as
-chaves "avaliar trechos" e "validar números"; os passos do grafo aparecem enquanto a resposta é
+Chat sobre a API. A barra lateral mostra no topo o que se usa sempre: os artigos indexados, o
+botão "Sincronizar pasta" (com `RAG_PAPERS_DIR`), "Adicionar artigo" (upload), a chave "Mostrar
+fontes" e "Nova conversa". Dois blocos recolhidos guardam o resto: "Ajustes da resposta" (trechos
+por resposta, "avaliar trechos" e "validar números") e "Sobre o sistema" (modelo, busca,
+reordenação, leitura de PDF e endereço da API). Os passos do grafo aparecem enquanto a resposta é
 gerada, e cada resposta traz o selo do status (`respondida`, `fallback`, `não verificada`,
 `abstenção`, `extrativa`) e as citações `[n]`. A chave "Mostrar fontes" (desligada por padrão)
 mostra de onde veio cada resposta: o trecho inteiro com página, com as citadas abertas e os números
@@ -78,7 +89,7 @@ separados:
 
 ```bash
 python -m pip install -e ".[ui]"
-RAG_GENERATION_BACKEND=ollama paper-rag serve
+RAG_GENERATION_BACKEND=ollama RAG_PAPERS_DIR=data/artigos paper-rag serve
 ```
 
 ```bash
