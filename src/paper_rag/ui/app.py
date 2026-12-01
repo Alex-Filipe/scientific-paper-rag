@@ -17,6 +17,9 @@ from paper_rag.ui.client import DEFAULT_API_URL, ApiClient, ApiError
 
 API_URL_ENV = "PAPER_RAG_API_URL"
 MAX_TOP_K = 10
+# Session key of the sidebar switch. A comment, not a docstring: Streamlit's "magic" would render
+# a bare string literal on the page. It is a display choice, so it is not sent to the API.
+SHOW_SOURCES = "show_sources"
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,6 +94,19 @@ def sidebar(client: ApiClient) -> QuestionOptions | None:
             help=no_llm
             or "Nó validate: descarta a resposta se um número não estiver nos trechos citados.",
         )
+        st.toggle(
+            "Mostrar fontes",
+            value=False,
+            key=SHOW_SOURCES,
+            disabled=not has_llm,
+            help=(
+                "Sem LLM, os trechos são a própria resposta."
+                if not has_llm
+                else "Mostra os trechos de onde saiu cada resposta, com página e os números "
+                "grifados. Desligada, a resposta fica só com as citações [n]; quando a validação "
+                "descarta ou não confere a resposta, os trechos aparecem sempre."
+            ),
+        )
         if st.button("Limpar conversa", icon=":material/delete_sweep:"):
             st.session_state.turns = []
     return QuestionOptions(top_k=top_k, grade_documents=grade, validate_numbers=validate)
@@ -111,7 +127,7 @@ def upload_form(client: ApiClient) -> None:
     st.toast(f"{file.name}: {chunks} trechos indexados.", icon=":material/check:")
 
 
-def render_result(turn: view.Turn, slot: DeltaGenerator) -> None:
+def render_result(turn: view.Turn, slot: DeltaGenerator, show_sources: bool) -> None:
     """Final text (replacing the streamed tokens), status badge, notices and sources."""
     if turn.error:
         slot.error(turn.error, icon=":material/error:")
@@ -139,6 +155,9 @@ def render_result(turn: view.Turn, slot: DeltaGenerator) -> None:
             st.markdown(view.answer_markdown(draft))
     if not answer.citations:
         return
+    if view.sources_hidden(answer, show_sources):
+        st.caption(view.hidden_sources_label(answer))
+        return
     st.caption(view.sources_heading(answer))
     expand_cited = answer.status == AnswerStatus.ANSWERED
     highlight = view.highlight_readings(turn)
@@ -152,7 +171,7 @@ def render_result(turn: view.Turn, slot: DeltaGenerator) -> None:
             st.caption(view.source_caption(citation))
 
 
-def render_history(turns: list[view.Turn]) -> None:
+def render_history(turns: list[view.Turn], show_sources: bool) -> None:
     for turn in turns:
         with st.chat_message("user"):
             st.markdown(view.escape_markdown(turn.question))
@@ -160,10 +179,12 @@ def render_history(turns: list[view.Turn]) -> None:
             with st.status(view.summary_label(turn), state="error" if turn.error else "complete"):
                 for step in turn.steps:
                     st.markdown(view.step_markdown(step))
-            render_result(turn, st.empty())
+            render_result(turn, st.empty(), show_sources)
 
 
-def ask(client: ApiClient, question: str, options: QuestionOptions) -> view.Turn:
+def ask(
+    client: ApiClient, question: str, options: QuestionOptions, show_sources: bool
+) -> view.Turn:
     turn = view.Turn(question=question)
     with st.chat_message("user"):
         st.markdown(view.escape_markdown(question))
@@ -193,7 +214,7 @@ def ask(client: ApiClient, question: str, options: QuestionOptions) -> view.Turn
             state="error" if turn.error else "complete",
             expanded=False,
         )
-        render_result(turn, slot)
+        render_result(turn, slot, show_sources)
     return turn
 
 
@@ -210,10 +231,11 @@ def main() -> None:
             "As respostas citam os trechos como [1], [2]…; os passos do grafo aparecem "
             "enquanto a resposta é gerada."
         )
-    render_history(turns)
+    show_sources = bool(st.session_state.get(SHOW_SOURCES, False))
+    render_history(turns, show_sources)
     question = st.chat_input("Pergunte sobre os artigos indexados", disabled=options is None)
     if question and options is not None:
-        turns.append(ask(client, str(question), options))
+        turns.append(ask(client, str(question), options, show_sources))
 
 
 main()

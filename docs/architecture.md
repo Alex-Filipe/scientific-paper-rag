@@ -278,6 +278,13 @@ chat:          POST /questions/stream -> step (st.status) -> token (st.write_str
   (`grade_documents`, `validate_numbers`) e entram no estado do grafo; o modelo e o avaliador
   (`RAG_GRADER_MODEL`) continuam fixos ao subir a API, e a tela só os mostra. Com o grade ligado e
   sem avaliador separado, a tela avisa que o 1,5B troca acertos por abstenções.
+- **Fontes sob demanda:** numa resposta aceita (`respondida`), os trechos ficam ocultos por padrão e
+  só aparecem as citações `[n]` e a linha "4 fontes ocultas", porque o trecho inteiro das citadas
+  ocupava a tela a cada resposta. A chave "Mostrar fontes" da barra lateral os mostra em todas as
+  respostas da conversa, inclusive as anteriores. É só exibição (chave `show_sources` na sessão,
+  não vai para a API) e fica desativada sem LLM. Nos outros status (`fallback`, não verificada,
+  extrativa), os trechos aparecem sempre: são a própria evidência ou o que a tela manda conferir
+  (`view.sources_hidden`).
 - **Fontes:** cada trecho recuperado vira um `st.expander` com título e página, aberto quando foi
   citado, com o **trecho inteiro** (campo `text` da citação; o `excerpt` tem só os 280 primeiros
   caracteres e muitas vezes não chega ao número citado), não o PDF. Numa resposta aceita, os

@@ -1,6 +1,7 @@
 """The Streamlit screen run headless by `AppTest`, talking to the API in-process (no network)."""
 
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -44,17 +45,21 @@ def test_sidebar_lists_documents_and_settings(service: RagService) -> None:
     app = screen(service)
 
     assert not app.exception
+    assert not app.main.markdown  # nothing stray (Streamlit "magic" renders bare strings)
     sidebar = texts(app.sidebar.markdown)
     assert r"**Deep Residual Learning** · 1 trechos" in sidebar
     assert "Geração: **extractive** (sem LLM)" in texts(app.sidebar.caption)
     assert app.sidebar.slider[0].value == 4
-    assert [toggle.disabled for toggle in app.sidebar.toggle] == [True, True]
+    assert [toggle.label for toggle in app.sidebar.toggle][-1] == "Mostrar fontes"
+    assert [toggle.disabled for toggle in app.sidebar.toggle] == [True, True, True]
 
 
-def test_answer_replaces_tokens_and_lists_sources(
+def test_answer_replaces_tokens_and_shows_sources_on_request(
     service: RagService, with_fake_llm: InstallLLM
 ) -> None:
     with_fake_llm(service, ["O ResNet-152 chega a 4.49% de erro top-5 [1]."])
+    # `/config` describes the model from the settings; the sidebar enables the switches with one.
+    service.settings = replace(service.settings, generation_backend="ollama")
     app = screen(service)
 
     app.chat_input[0].set_value("Qual o erro top-5 do ResNet-152?").run()
@@ -63,10 +68,18 @@ def test_answer_replaces_tokens_and_lists_sources(
     shown = texts(app.markdown)
     assert "O ResNet-152 chega a 4.49% de erro top-5 [1]." in shown
     assert "**Validação:** Resposta com citações válidas: \\[1\\]." in shown
+    assert app.session_state["turns"][0].answer.status == "answered"
+    assert not app.toggle(key="show_sources").value
+    assert not app.expander
+    assert "1 fonte oculta" in texts(app.caption)
+    assert ":orange-background" not in shown
+
+    app.toggle(key="show_sources").set_value(True).run()
+
     labels = [expander.label for expander in app.expander]
     assert labels == ["[1] Deep Residual Learning · citada"]
-    assert "ResNet-152 reaches :orange-background[**4.49**]% top-5 error." in shown
-    assert app.session_state["turns"][0].answer.status == "answered"
+    assert "ResNet-152 reaches :orange-background[**4.49**]% top-5 error." in texts(app.markdown)
+    assert "fonte oculta" not in texts(app.caption)
 
     app.chat_input[0].set_value("E o top-1?").run()
 
@@ -85,6 +98,9 @@ def test_fallback_shows_the_discarded_draft(service: RagService, with_fake_llm: 
     assert labels[0] == "Resposta do modelo descartada pela validação"
     assert "Números sem suporte nos trechos citados (5.71)" in texts(app.caption)
     assert "Evidências mais relevantes encontradas" in texts(app.markdown)
+    # The switch is off by default, but a discarded answer always shows the chunks.
+    assert any(label.startswith("[1] Deep Residual Learning") for label in labels)
+    assert "fonte oculta" not in texts(app.caption)
 
 
 def test_uncited_draft_replaces_the_evidence_with_a_warning(
@@ -103,6 +119,7 @@ def test_uncited_draft_replaces_the_evidence_with_a_warning(
     assert ":orange-background" not in shown
     labels = [expander.label for expander in app.expander]
     assert "Resposta do modelo descartada pela validação" not in labels
+    assert "[1] Deep Residual Learning" in labels  # the warning tells the reader to check them
     assert app.status[0].label.endswith("resposta não verificada")
 
 

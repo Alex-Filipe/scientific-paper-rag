@@ -117,6 +117,19 @@ def test_source_labels_show_page_and_citation() -> None:
     assert view.format_score(0.0325) == "0,0325"
 
 
+def test_only_verified_answers_hide_their_sources() -> None:
+    verified = answer(AnswerStatus.ANSWERED)
+
+    assert view.sources_hidden(verified, show_sources=False)
+    assert not view.sources_hidden(verified, show_sources=True)
+    for status in (AnswerStatus.FALLBACK, AnswerStatus.EXTRACTIVE, AnswerStatus.ABSTAINED):
+        assert not view.sources_hidden(answer(status), show_sources=False)
+    assert not view.sources_hidden(Answer("Oi [1].", AnswerStatus.ANSWERED, (), (), "oi"), False)
+    assert view.hidden_sources_label(verified).startswith("2 fontes ocultas · ligue")
+    single = Answer("Erro [1].", AnswerStatus.ANSWERED, (citation(1),), (), "erro")
+    assert view.hidden_sources_label(single).startswith("1 fonte oculta · ")
+
+
 def test_document_and_model_descriptions() -> None:
     pdf = DocumentInfo("id", "Deep_Residual", "resnet.pdf", 42, 9)
     text = DocumentInfo("id", "Notas", "notes.md", 1, None)

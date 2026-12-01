@@ -69,10 +69,12 @@ As duas rotas de pergunta aceitam, além de `question` e `top_k`, as chaves opci
 Chat sobre a API: barra lateral com os artigos indexados, upload, modelo (só leitura), top-k e as
 chaves "avaliar trechos" e "validar números"; os passos do grafo aparecem enquanto a resposta é
 gerada, e cada resposta traz o selo do status (`respondida`, `fallback`, `não verificada`,
-`abstenção`, `extrativa`) e as fontes com página: o trecho inteiro, com as citadas abertas e os
-números da resposta grifados. Quando o modelo esquece as citações, a resposta aparece marcada como
-não verificada em vez de ser trocada pelas evidências. A tela só conversa com a API, então suba as
-duas em terminais separados:
+`abstenção`, `extrativa`) e as citações `[n]`. A chave "Mostrar fontes" (desligada por padrão)
+mostra de onde veio cada resposta: o trecho inteiro com página, com as citadas abertas e os números
+da resposta grifados. Quando a validação descarta ou não confere a resposta, os trechos aparecem
+sempre. Quando o modelo esquece as citações, a resposta aparece marcada como não verificada em vez
+de ser trocada pelas evidências. A tela só conversa com a API, então suba as duas em terminais
+separados:
 
 ```bash
 python -m pip install -e ".[ui]"

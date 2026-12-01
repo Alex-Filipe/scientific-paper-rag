@@ -226,6 +226,21 @@ def sources_heading(answer: Answer) -> str:
     return "Fontes" if answer.status == AnswerStatus.ANSWERED else "Trechos recuperados"
 
 
+def sources_hidden(answer: Answer, show_sources: bool) -> bool:
+    """Hide the chunks of a verified answer unless the reader asks for them.
+
+    Only `answered` keeps just its `[n]`: in the other statuses the chunks are the evidence itself
+    or what the reader is told to check (fallback, unverified draft, extractive mode).
+    """
+    return not show_sources and answer.status == AnswerStatus.ANSWERED and bool(answer.citations)
+
+
+def hidden_sources_label(answer: Answer) -> str:
+    count = len(answer.citations)
+    noun = "fonte oculta" if count == 1 else "fontes ocultas"
+    return f"{count} {noun} · ligue “Mostrar fontes” na barra lateral para ver os trechos"
+
+
 def document_label(document: DocumentInfo) -> str:
     pages = f"{document.pages} p. · " if document.pages is not None else ""
     return f"**{escape_markdown(document.title)}** · {pages}{document.chunks} trechos"
