@@ -27,7 +27,9 @@ T = TypeVar("T")
 # Generation with a local 7B grader takes ~15 s per question; reads wait well beyond that.
 DEFAULT_TIMEOUT = httpx.Timeout(10.0, read=300.0)
 # A sync converts every new paper in the request (~10 s each with Docling): no read limit.
-SYNC_TIMEOUT = httpx.Timeout(10.0, read=None)
+# (connect, read, write, pool) as a tuple, not `httpx.Timeout`: per-request timeouts also go
+# through Starlette's TestClient, which is built on `httpx2` and rejects `httpx.Timeout`.
+SYNC_TIMEOUT = (10.0, None, 10.0, 10.0)
 SYNC_LISTS = ("added", "updated", "unchanged", "removed")
 
 
