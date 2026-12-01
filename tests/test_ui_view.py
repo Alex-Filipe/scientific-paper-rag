@@ -4,7 +4,6 @@ from paper_rag.models import (
     Answer,
     AnswerStatus,
     Citation,
-    DocumentInfo,
     ServiceConfig,
     Step,
     SyncFailure,
@@ -139,14 +138,14 @@ def test_only_verified_answers_hide_their_sources() -> None:
     assert view.hidden_sources_label(single).startswith("1 fonte oculta · ")
 
 
-def test_document_and_model_descriptions() -> None:
-    pdf = DocumentInfo("id", "Deep_Residual", "resnet.pdf", 42, 9)
-    text = DocumentInfo("id", "Notas", "notes.md", 1, None)
-
-    assert view.document_label(pdf) == "**Deep Residual** · 9 p."
-    assert view.document_label(text) == "**Notas**"
-    assert view.document_help(pdf) == "resnet.pdf · 42 trechos no índice"
-    assert view.display_title(" He_Deep__Residual ") == "He Deep Residual"
+def test_paper_count_and_model_descriptions() -> None:
+    assert view.paper_count(34, "data/artigos") == ":material/folder: 34 artigos indexados"
+    assert view.paper_count(0, "data/artigos") == ":material/folder: Nenhum artigo indexado"
+    assert view.paper_count(1, None) == ":material/library_books: 1 artigo indexado"
+    assert view.paper_count(3, None) == ":material/library_books: 3 artigos indexados"
+    assert view.paper_count(0, None) == ":material/library_books: Nenhum artigo indexado"
+    assert "`data/artigos`" in view.empty_papers_hint("data/artigos")
+    assert "Adicionar artigo" in view.empty_papers_hint(None)
     assert view.model_lines(config(grader_model="qwen2.5:7b-instruct")) == [
         "Geração: **ollama** · `qwen2.5:1.5b-instruct`",
         "Avaliador (grade): `qwen2.5:7b-instruct`",

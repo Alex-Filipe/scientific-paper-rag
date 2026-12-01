@@ -72,7 +72,9 @@ def make_pdf(pages: Sequence[Sequence[str]]) -> bytes:
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
-    return Settings(chroma_dir=tmp_path / "chroma")
+    # No papers folder unless a test asks for one: the default (`data/artigos`) is relative to
+    # the working directory, and an API started on it would create and sync it there.
+    return Settings(chroma_dir=tmp_path / "chroma", papers_dir=None)
 
 
 @pytest.fixture

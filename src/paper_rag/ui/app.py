@@ -20,6 +20,7 @@ MAX_TOP_K = 10
 # Session key of the sidebar switch. A comment, not a docstring: Streamlit's "magic" would render
 # a bare string literal on the page. It is a display choice, so it is not sent to the API.
 SHOW_SOURCES = "show_sources"
+SYNC_BUTTON = "sync_papers"
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,10 +49,12 @@ def api_client() -> ApiClient:
 
 
 def sidebar(client: ApiClient) -> QuestionOptions | None:
-    """What the reader uses stays on top (papers, sources, new chat); the answer settings and
-    the description of the system are folded, since few people change or read them."""
+    """The title and "new chat" on top, then one line counting the papers; the answer settings
+    and the description of the system are folded, since few people change or read them."""
     with st.sidebar:
-        st.header("Paper RAG")
+        st.title("Paper RAG")
+        if st.button("Nova conversa", icon=":material/add_comment:", width="stretch"):
+            st.session_state.turns = []
         try:
             config = client.config()
         except ApiError as error:
@@ -60,32 +63,22 @@ def sidebar(client: ApiClient) -> QuestionOptions | None:
             return None
         has_llm = config.model is not None
 
-        st.subheader("Seus artigos")
-        listing = st.container()  # filled after the actions, so it already shows their result
-        if config.papers_dir:
-            sync_button(client, config.papers_dir)
-        with st.popover("Adicionar artigo", icon=":material/add:"):
-            upload_form(client)
-        with listing:
-            document_list(client, config)
-
-        st.toggle(
-            "Mostrar fontes",
-            value=False,
-            key=SHOW_SOURCES,
-            disabled=not has_llm,
-            help=(
-                "Sem LLM, os trechos são a própria resposta."
-                if not has_llm
-                else "Mostra os trechos de onde saiu cada resposta, com página e os números "
-                "grifados. Desligada, a resposta fica só com as citações [n]; quando a validação "
-                "descarta ou não confere a resposta, os trechos aparecem sempre."
-            ),
-        )
-        if st.button("Nova conversa", icon=":material/add_comment:"):
-            st.session_state.turns = []
+        papers(client, config)
 
         with st.expander("Ajustes da resposta", icon=":material/tune:"):
+            st.toggle(
+                "Mostrar fontes",
+                value=False,
+                key=SHOW_SOURCES,
+                disabled=not has_llm,
+                help=(
+                    "Sem LLM, os trechos são a própria resposta."
+                    if not has_llm
+                    else "Mostra os trechos de onde saiu cada resposta, com página e os números "
+                    "grifados. Desligada, a resposta fica só com as citações [n]; quando a "
+                    "validação descarta ou não confere a resposta, os trechos aparecem sempre."
+                ),
+            )
             top_k = st.slider(
                 "Trechos por resposta",
                 1,
@@ -119,22 +112,38 @@ def sidebar(client: ApiClient) -> QuestionOptions | None:
     return QuestionOptions(top_k=top_k, grade_documents=grade, validate_numbers=validate)
 
 
-def document_list(client: ApiClient, config: ServiceConfig) -> None:
+def papers(client: ApiClient, config: ServiceConfig) -> None:
+    """One line counting the papers, not a list: a list does not fit a hundred of them.
+
+    With a papers folder (which the API syncs when it starts) a small button beside the count
+    syncs it again; without one, the upload goes below it, or there would be no way to add one.
+    """
+    row = st.container(
+        horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"
+    )
+    count = row.empty()  # filled after the action, so it already counts what it added
+    if config.papers_dir:
+        if row.button(
+            ":material/sync:",
+            key=SYNC_BUTTON,
+            type="tertiary",
+            help=view.sync_help(config.papers_dir),
+        ):
+            sync(client)
+    else:
+        with st.popover("Adicionar artigo", icon=":material/add:", width="stretch"):
+            upload_form(client)
     try:
         documents = client.documents()
     except ApiError as error:
-        st.error(str(error))
+        count.error(str(error))
         return
-    for document in documents:
-        st.markdown(view.document_label(document), help=view.document_help(document))
+    count.markdown(view.paper_count(len(documents), config.papers_dir))
     if not documents:
-        hint = "coloque PDFs na pasta e sincronize" if config.papers_dir else "adicione um PDF"
-        st.caption(f"Nenhum artigo indexado ainda: {hint}.")
+        st.caption(view.empty_papers_hint(config.papers_dir))
 
 
-def sync_button(client: ApiClient, folder: str) -> None:
-    if not st.button("Sincronizar pasta", icon=":material/sync:", help=view.sync_help(folder)):
-        return
+def sync(client: ApiClient) -> None:
     with st.spinner("Sincronizando a pasta…"):
         try:
             report = client.sync()

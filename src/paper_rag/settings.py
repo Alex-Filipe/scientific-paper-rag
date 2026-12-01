@@ -10,9 +10,12 @@ def _env_bool(name: str, default: bool) -> bool:
     return value.strip().casefold() in {"1", "true", "yes", "on", "sim"}
 
 
-def _env_path(name: str) -> Path | None:
-    value = os.getenv(name, "").strip()
-    return Path(value) if value else None
+def _env_path(name: str, default: Path | None) -> Path | None:
+    """`default` when the variable is unset; None (turned off) when it is set but empty."""
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return Path(value.strip()) if value.strip() else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,8 +47,9 @@ class Settings:
     rerank: bool = False
     """Reorder the `candidate_k` fused candidates with a cross-encoder before the cut at top_k."""
     rerank_model: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
-    papers_dir: Path | None = None
-    """Folder of papers that `POST /documents/sync` mirrors into the index."""
+    papers_dir: Path | None = Path("data/artigos")
+    """Folder of papers mirrored into the index when the API starts and on `POST /documents/sync`
+    (created if missing). `RAG_PAPERS_DIR=` (empty) turns it off; the screen then offers uploads."""
 
     @classmethod
     def from_environment(cls) -> "Settings":
@@ -72,5 +76,5 @@ class Settings:
             index_references=_env_bool("RAG_INDEX_REFERENCES", defaults.index_references),
             rerank=_env_bool("RAG_RERANK", defaults.rerank),
             rerank_model=os.getenv("RAG_RERANK_MODEL", defaults.rerank_model),
-            papers_dir=_env_path("RAG_PAPERS_DIR"),
+            papers_dir=_env_path("RAG_PAPERS_DIR", defaults.papers_dir),
         )

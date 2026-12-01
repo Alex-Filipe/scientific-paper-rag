@@ -30,7 +30,7 @@ opcional e só entra no grafo quando ligado ([Reranker](#reranker-cross-encoder)
 | `graph.py` | Grafo LangGraph corretivo |
 | `service.py` | `RagService`: ingestão (arquivo, texto ou pasta espelhada com `sync_folder`), busca, `ask` e `stream`, usado por CLI, API e avaliação |
 | `models.py` | Resposta estruturada: texto, status, citações (com página) e passos do grafo |
-| `api.py` / `cli.py` | Portas de entrada; a API expõe streaming por Server-Sent Events |
+| `api.py` / `cli.py` | Portas de entrada; a API expõe streaming por Server-Sent Events e sincroniza a pasta de artigos ao subir (`lifespan`) |
 | `ui/` | Tela Streamlit: `client.py` (cliente `httpx` e parser do SSE), `view.py` (lógica de apresentação sem Streamlit) e `app.py` (a tela) |
 | `evaluation/` | Busca: datasets, Recall@K, MRR e gates do CI. Geração: dataset com artigo real, vereditos, auditoria do `grade` e relatório (só CLI) |
 
@@ -254,22 +254,27 @@ o ganho é otimista. A checagem não pega números copiados da linha errada do t
 pela API, como faria um front-end separado.
 
 ```text
-barra lateral: GET /config, GET /documents, POST /documents/sync, POST /documents/upload,
-               mostrar fontes, nova conversa | recolhidos: ajustes da resposta, sobre o sistema
+barra lateral: nova conversa, GET /config, GET /documents (contagem), POST /documents/sync (com
+               pasta) ou POST /documents/upload (sem pasta) | recolhidos: ajustes da resposta
+               (mostrar fontes, top-k, grade, validate), sobre o sistema
 chat:          POST /questions/stream -> step (st.status) -> token (st.write_stream) -> answer
 ```
 
-- **Barra lateral enxuta:** no topo, só o que se usa sempre: artigos (título sem `_`, com página;
-  origem e nº de trechos na dica), "Sincronizar pasta" (só com `RAG_PAPERS_DIR`), "Adicionar
-  artigo" (o upload, num `st.popover`), "Mostrar fontes" e "Nova conversa". Trechos por resposta
+- **Barra lateral enxuta:** no topo, o título (`st.title`) e "Nova conversa"; embaixo, uma linha
+  com a contagem dos artigos indexados, e não a lista: com 100 ou mais artigos, a lista empurrava
+  todo o resto para baixo. A contagem é de tudo o que está no índice (o que o chat usa), e não só
+  da pasta, porque o índice pode ter uploads ou cópias sincronizadas de outra pasta; por isso o
+  texto diz "34 artigos indexados" e não "na pasta". Com a pasta de artigos, um botão pequeno
+  (ícone, `type="tertiary"`) ao lado da contagem sincroniza na hora; sem pasta, "Adicionar artigo"
+  (o upload, num `st.popover`) aparece abaixo, porque seria a única forma de pôr um artigo. Os
+  dois não aparecem juntos: com a pasta, ela é o caminho. "Mostrar fontes", trechos por resposta
   (top-k) e as chaves "avaliar trechos" e "validar números" ficam em "Ajustes da resposta", e
   modelo, busca, reordenação, leitura de PDF, pasta e endereço da API em "Sobre o sistema", ambos
-  recolhidos. Antes, tudo vinha aberto com o mesmo peso, e o maior bloco era a descrição técnica,
-  só de leitura. A lista de artigos é desenhada depois dos botões (num `st.container` reservado no
-  topo), para já mostrar o resultado de uma sincronização ou upload na mesma execução.
-- **Pasta de artigos (espelho):** `RagService.sync_folder`, usado por `paper-rag ingest <pasta>` e
-  por `POST /documents/sync` (pasta de `RAG_PAPERS_DIR`), lê os `.pdf`, `.txt` e `.md` da pasta e
-  subpastas (sem os ocultos). A origem de cada documento é o caminho relativo à pasta, igual ao
+  recolhidos. A contagem é desenhada depois da ação (num `st.empty` reservado na linha), para já
+  contar o resultado de uma sincronização ou upload na mesma execução.
+- **Pasta de artigos (espelho):** `RagService.sync_folder`, usado por `paper-rag ingest <pasta>`,
+  pela API ao subir e por `POST /documents/sync` (pasta de `RAG_PAPERS_DIR`), lê os `.pdf`, `.txt`
+  e `.md` da pasta e subpastas (sem os ocultos). A origem de cada documento é o caminho relativo à pasta, igual ao
   nome de um upload do mesmo arquivo, que é substituído em vez de duplicado; uma cópia ingerida
   antes pelo caminho absoluto (`paper-rag ingest arquivo.pdf`) também sai. Cada trecho guarda a
   pasta (`folder`) e uma impressão digital (`fingerprint`: sha256 do arquivo, parser, tamanho e
@@ -278,6 +283,15 @@ chat:          POST /questions/stream -> step (st.status) -> token (st.write_str
   uploads e documentos de outras pastas nunca. Um arquivo ilegível vai para `failed` e não para os
   outros (a CLI sai com código 1). A sincronização roda dentro da requisição: com Docling, cada
   artigo novo leva ~10 s, e o cliente da tela espera sem limite de leitura.
+- **Pasta automática:** `RAG_PAPERS_DIR` tem padrão `data/artigos` (fora do git); vazio desliga a
+  pasta. Ao subir, a API cria a pasta se ela não existir e a sincroniza (`api.sync_papers_folder`,
+  no `lifespan` do FastAPI, numa thread), então basta pôr os PDFs nela e subir a API; o resumo vai
+  para o log do uvicorn ("Papers folder data/artigos: 0 added, …, 1 unchanged …"). A sincronização
+  fica no `lifespan`, e não em `create_app`, porque o módulo cria `app = create_app()` na
+  importação e os testes montam várias APIs: só um servidor de verdade (ou `with TestClient(...)`)
+  sincroniza. Arquivos sem mudança são pulados pela impressão digital, então subir de novo leva
+  segundos, mas cada PDF novo é lido antes de a API aceitar requisições (~10 s com Docling), e até
+  lá a tela diz que não conseguiu falar com a API.
 
 - **SSE por POST:** o `EventSource` do navegador só faz GET, então `client.py` lê o
   `text/event-stream` da resposta `httpx` linha a linha (`parse_sse`, regras do WHATWG: `event:`,
@@ -301,9 +315,9 @@ chat:          POST /questions/stream -> step (st.status) -> token (st.write_str
   sem avaliador separado, a tela avisa que o 1,5B troca acertos por abstenções.
 - **Fontes sob demanda:** numa resposta aceita (`respondida`), os trechos ficam ocultos por padrão e
   só aparecem as citações `[n]` e a linha "4 fontes ocultas", porque o trecho inteiro das citadas
-  ocupava a tela a cada resposta. A chave "Mostrar fontes" da barra lateral os mostra em todas as
-  respostas da conversa, inclusive as anteriores. É só exibição (chave `show_sources` na sessão,
-  não vai para a API) e fica desativada sem LLM. Nos outros status (`fallback`, não verificada,
+  ocupava a tela a cada resposta. A chave "Mostrar fontes" (em "Ajustes da resposta", e a linha
+  diz onde) os mostra em todas as respostas da conversa, inclusive as anteriores. É só exibição
+  (chave `show_sources` na sessão, não vai para a API) e fica desativada sem LLM. Nos outros status (`fallback`, não verificada,
   extrativa), os trechos aparecem sempre: são a própria evidência ou o que a tela manda conferir
   (`view.sources_hidden`).
 - **Fontes:** cada trecho recuperado vira um `st.expander` com título e página, aberto quando foi
@@ -558,4 +572,5 @@ medir qualidade em artigos reais.
 3. Reranker: medir a versão quantizada do mmarco (119 MB, só ARM) e, com um dataset maior,
    ajustar um reranker para artigos científicos.
 4. Ingestão fora da requisição: upload e sincronização da pasta como tarefa em segundo plano, com
-   progresso na tela (hoje uma pasta com muitos PDFs novos segura a requisição por minutos).
+   progresso na tela (hoje uma pasta com muitos PDFs novos segura a requisição, ou a subida da
+   API, por minutos).

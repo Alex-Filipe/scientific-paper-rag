@@ -9,7 +9,6 @@ from paper_rag.models import (
     Answer,
     AnswerStatus,
     Citation,
-    DocumentInfo,
     ServiceConfig,
     Step,
     SyncReport,
@@ -246,27 +245,31 @@ def sources_hidden(answer: Answer, show_sources: bool) -> bool:
 def hidden_sources_label(answer: Answer) -> str:
     count = len(answer.citations)
     noun = "fonte oculta" if count == 1 else "fontes ocultas"
-    return f"{count} {noun} · ligue “Mostrar fontes” na barra lateral para ver os trechos"
+    return f"{count} {noun} · ligue “Mostrar fontes” em “Ajustes da resposta” para ver os trechos"
 
 
-def display_title(title: str) -> str:
-    """Titles taken from file names read better with spaces (`He_Deep_Residual` → `He Deep…`)."""
-    return " ".join(title.replace("_", " ").split())
+def paper_count(count: int, folder: str | None) -> str:
+    """`34 artigos indexados`: the papers the chat answers from.
+
+    It does not say "na pasta": the index may also hold uploads and copies synced from another
+    folder, and those answer questions too.
+    """
+    icon = ":material/folder:" if folder else ":material/library_books:"
+    if not count:
+        return f"{icon} Nenhum artigo indexado"
+    return f"{icon} {count} {'artigo indexado' if count == 1 else 'artigos indexados'}"
 
 
-def document_label(document: DocumentInfo) -> str:
-    pages = f" · {document.pages} p." if document.pages is not None else ""
-    return f"**{escape_markdown(display_title(document.title))}**{pages}"
-
-
-def document_help(document: DocumentInfo) -> str:
-    return f"{document.source} · {document.chunks} trechos no índice"
+def empty_papers_hint(folder: str | None) -> str:
+    if folder:
+        return f"Coloque PDFs em `{folder}` e clique em :material/sync: para indexar."
+    return "Envie um PDF em “Adicionar artigo”."
 
 
 def sync_help(folder: str) -> str:
     return (
-        f"Lê a pasta `{folder}`: indexa os arquivos novos ou alterados, pula os que não mudaram "
-        "e tira do índice os que saíram da pasta."
+        f"Sincronizar agora a pasta `{folder}` (a API também sincroniza ao subir): indexa os "
+        "arquivos novos ou alterados, pula os que não mudaram e tira do índice os que saíram."
     )
 
 

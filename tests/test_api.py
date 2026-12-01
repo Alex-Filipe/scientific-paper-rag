@@ -5,7 +5,7 @@ from pathlib import Path
 from conftest import ServiceFactory, make_pdf
 from fastapi.testclient import TestClient
 
-from paper_rag.api import create_app
+from paper_rag.api import create_app, sync_papers_folder
 
 
 def make_client(make_service: ServiceFactory) -> TestClient:
@@ -119,6 +119,24 @@ def test_sync_mirrors_the_configured_papers_folder(
     assert unset.status_code == 400 and "RAG_PAPERS_DIR" in unset.json()["detail"]
     missing = TestClient(create_app(make_service(papers_dir=tmp_path / "nowhere")))
     assert missing.post("/documents/sync").status_code == 400
+
+
+def test_startup_creates_and_syncs_the_papers_folder(
+    tmp_path: Path, make_service: ServiceFactory
+) -> None:
+    folder = tmp_path / "new" / "papers"
+    service = make_service(papers_dir=folder)
+
+    with TestClient(create_app(service)) as client:  # `with` runs the lifespan (startup)
+        assert folder.is_dir()
+        assert client.get("/documents").json() == []
+    (folder / "resnet.md").write_text("Residual learning.", encoding="utf-8")
+    with TestClient(create_app(service)) as client:
+        assert [doc["source"] for doc in client.get("/documents").json()] == ["resnet.md"]
+
+    report = sync_papers_folder(service)
+    assert report is not None and report.unchanged == ("resnet.md",)
+    assert sync_papers_folder(make_service()) is None
 
 
 def test_config_describes_the_service_settings(make_service: ServiceFactory) -> None:

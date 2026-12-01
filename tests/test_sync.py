@@ -7,6 +7,7 @@ from conftest import ServiceFactory, make_pdf
 
 from paper_rag.documents import paper_files
 from paper_rag.service import RagService
+from paper_rag.settings import Settings
 
 
 def write(path: Path, text: str) -> Path:
@@ -100,3 +101,14 @@ def test_sync_reports_unreadable_files_and_redoes_files_on_new_settings(
     assert make_service(chunk_size=100).sync_folder(folder).updated == ("ok.md",)
     with pytest.raises(ValueError, match="not found"):
         service.sync_folder(tmp_path / "missing")
+
+
+def test_papers_folder_defaults_to_data_artigos_and_an_empty_value_turns_it_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("RAG_PAPERS_DIR", raising=False)
+    assert Settings.from_environment().papers_dir == Path("data/artigos")
+    monkeypatch.setenv("RAG_PAPERS_DIR", " ")
+    assert Settings.from_environment().papers_dir is None
+    monkeypatch.setenv("RAG_PAPERS_DIR", ".data/papers")
+    assert Settings.from_environment().papers_dir == Path(".data/papers")

@@ -41,26 +41,31 @@ def service(make_service: ServiceFactory) -> RagService:
     return rag
 
 
-def test_sidebar_lists_documents_and_settings(service: RagService) -> None:
+def test_sidebar_counts_the_papers_and_folds_the_settings(service: RagService) -> None:
     app = screen(service)
 
     assert not app.exception
     assert not app.main.markdown  # nothing stray (Streamlit "magic" renders bare strings)
+    assert app.sidebar.title[0].value == "Paper RAG"
+    assert app.sidebar.button[0].label == "Nova conversa"
     sidebar = texts(app.sidebar.markdown)
-    assert "**Deep Residual Learning**" in sidebar
+    assert ":material/library_books: 1 artigo indexado" in sidebar
+    assert "Deep Residual Learning" not in sidebar  # a count, not a list of the papers
+    assert len(app.sidebar.get("popover")) == 1  # no papers folder: the upload is the way in
     assert "Geração: **extractive** (sem LLM)" in texts(app.sidebar.caption)
     assert [expander.label for expander in app.sidebar.expander] == [
         "Ajustes da resposta",
         "Sobre o sistema",
     ]
-    assert app.sidebar.slider[0].value == 4
-    assert [toggle.label for toggle in app.sidebar.toggle] == [
+    settings = app.sidebar.expander[0]
+    assert settings.slider[0].value == 4
+    assert [toggle.label for toggle in settings.toggle] == [
         "Mostrar fontes",
         "Avaliar trechos",
         "Validar números",
     ]
-    assert [toggle.disabled for toggle in app.sidebar.toggle] == [True, True, True]
-    assert "Sincronizar pasta" not in [button.label for button in app.sidebar.button]
+    assert [toggle.disabled for toggle in settings.toggle] == [True, True, True]
+    assert "sync_papers" not in [button.key for button in app.sidebar.button]
 
 
 def test_sync_button_indexes_the_papers_folder(
@@ -69,16 +74,16 @@ def test_sync_button_indexes_the_papers_folder(
     folder = tmp_path / "papers"
     folder.mkdir()
     (folder / "bert.md").write_text("BERT pre-trains bidirectional transformers.", encoding="utf-8")
-    app = screen(make_service(papers_dir=folder))
+    app = screen(make_service(papers_dir=folder))  # no `with`: the API skips its startup sync
 
-    assert "Nenhum artigo indexado ainda: coloque PDFs na pasta e sincronize." in texts(
-        app.sidebar.caption
-    )
-    [sync] = [button for button in app.sidebar.button if button.label == "Sincronizar pasta"]
-    sync.click().run()
+    assert ":material/folder: Nenhum artigo indexado" in texts(app.sidebar.markdown)
+    assert f"Coloque PDFs em `{folder}`" in texts(app.sidebar.caption)
+    assert not app.sidebar.get("popover")  # with a folder, papers go in the folder
+
+    app.button(key="sync_papers").click().run()
 
     assert not app.exception
-    assert "**bert**" in texts(app.sidebar.markdown)
+    assert ":material/folder: 1 artigo indexado" in texts(app.sidebar.markdown)
     assert [toast.value for toast in app.toast] == ["Pasta sincronizada: 1 novo."]
 
 
