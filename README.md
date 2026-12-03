@@ -11,12 +11,9 @@ externo ou chave de API; a síntese com LLM é opcional.
 Ollama, Docling e reranker, gravada em tempo real num MacBook M4: os passos do grafo, a resposta
 citando `[1]` e a fonte com página, seção e o número grifado.*
 
-```text
-ingestão: documento -> loader (pypdf ou Docling) -> text splitter -> embeddings -> Chroma
-pergunta: retrieve (BM25 + vetores, RRF) -> [rerank] -> [grade (-> rewrite -> retrieve | abstain)] -> generate -> validate
-```
+![Arquitetura: ingestão (loader, text splitter, embeddings, Chroma) e o grafo LangGraph da pergunta (retrieve, rerank, grade, rewrite ou abstain, generate, validate ou fallback)](docs/assets/architecture.svg)
 
-Os nós entre colchetes são opcionais; por padrão o fluxo é linear: `retrieve -> generate`, mais o
+Os nós tracejados são opcionais; por padrão o fluxo é linear: `retrieve -> generate`, mais o
 `validate` quando há LLM.
 
 | Etapa | Tecnologia |
