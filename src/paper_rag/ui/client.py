@@ -15,6 +15,8 @@ from paper_rag.models import (
     Answer,
     AnswerStatus,
     Citation,
+    ConversationSummary,
+    ConversationTurn,
     DocumentInfo,
     ServiceConfig,
     Step,
@@ -162,6 +164,19 @@ class ApiClient:
             },
         )
 
+    def conversations(self, limit: int) -> tuple[list[ConversationSummary], int]:
+        """The `limit` most recent conversations and how many the API keeps in all."""
+        body = self._request("GET", "/conversations", params={"limit": limit})
+        summaries = [_build(ConversationSummary, item) for item in body["conversations"]]
+        return summaries, int(body["total"])
+
+    def conversation(self, conversation_id: str) -> list[ConversationTurn]:
+        body = self._request("GET", f"/conversations/{conversation_id}")
+        return [_build(ConversationTurn, turn) for turn in body["turns"]]
+
+    def delete_conversation(self, conversation_id: str) -> None:
+        self._request("DELETE", f"/conversations/{conversation_id}")
+
     def stream(
         self,
         question: str,
@@ -169,6 +184,7 @@ class ApiClient:
         top_k: int | None = None,
         grade_documents: bool | None = None,
         validate_numbers: bool | None = None,
+        conversation_id: str | None = None,
     ) -> Iterator[StreamEvent]:
         """Yield the typed events of `POST /questions/stream` as they arrive."""
         payload = _question(
@@ -177,6 +193,7 @@ class ApiClient:
                 "top_k": top_k,
                 "grade_documents": grade_documents,
                 "validate_numbers": validate_numbers,
+                "conversation_id": conversation_id,
             },
         )
         try:
@@ -198,6 +215,8 @@ class ApiClient:
             raise ApiError(self._unreachable(error)) from error
         if response.is_error:
             raise ApiError(_error_detail(response))
+        if response.status_code == 204:
+            return None
         return response.json()
 
     def _unreachable(self, error: httpx.HTTPError) -> str:

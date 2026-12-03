@@ -13,6 +13,12 @@ from typing import Annotated
 import typer
 
 from paper_rag.evaluation.dataset import load_dataset, load_generation_dataset
+from paper_rag.evaluation.followups import (
+    FollowupEvaluator,
+    FollowupRecord,
+    format_followup_report,
+    load_followup_dataset,
+)
 from paper_rag.evaluation.models import GenerationRecord, RetrievalReport
 from paper_rag.evaluation.report import format_report, load_records
 from paper_rag.evaluation.runner import (
@@ -21,6 +27,7 @@ from paper_rag.evaluation.runner import (
     RetrievalEvaluator,
     reset_ollama_cache,
 )
+from paper_rag.generation import create_chat_model, create_grader_model
 from paper_rag.service import build_service
 from paper_rag.settings import Settings
 
@@ -315,6 +322,69 @@ def evaluate_generation(
         raise typer.Exit(code=1) from error
 
     typer.echo(format_report(records))
+    typer.echo(f"\nResults: {results}")
+
+
+@app.command()
+def evaluate_followups(
+    dataset: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True),
+    ] = Path("evaluation/followups_resnet.json"),
+    papers_dir: Annotated[
+        Path | None,
+        typer.Option(help="Folder with the dataset PDFs (default: the dataset's folder)."),
+    ] = None,
+    top_k: Annotated[int, typer.Option(min=1, max=20)] = 4,
+    output: Annotated[
+        Path | None,
+        typer.Option(help="Results JSONL (default: .data/evaluation/followups-*.jsonl)."),
+    ] = None,
+) -> None:
+    """Search with follow-up questions: as typed, glued to the previous one, rewritten by the
+    `contextualize` node (needs an LLM) and hand-written standalone. Uses the RAG_* settings."""
+    configured = Settings.from_environment()
+    model = create_grader_model(configured) or create_chat_model(configured)
+    if model is None:
+        typer.echo("No LLM (RAG_GENERATION_BACKEND=extractive): skipping `rewrite`.", err=True)
+    evaluation_dataset = load_followup_dataset(dataset)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    results = (
+        output or Path(".data/evaluation") / f"followups-{evaluation_dataset.name}-{stamp}.jsonl"
+    )
+    results.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with (
+            TemporaryDirectory(prefix="paper-rag-followups-") as directory,
+            results.open("w", encoding="utf-8") as sink,
+        ):
+            service = build_service(
+                replace(
+                    configured,
+                    chroma_dir=Path(directory) / "chroma",
+                    conversations_db=None,
+                    papers_dir=None,
+                )
+            )
+            evaluator = FollowupEvaluator(service=service, model=model, top_k=top_k)
+            evaluator.ingest(evaluation_dataset, papers_dir or dataset.parent)
+
+            def save(record: FollowupRecord) -> None:
+                sink.write(json.dumps(record.to_dict(), ensure_ascii=False) + "\n")
+                sink.flush()
+                rank = record.gold_rank or "-"
+                typer.echo(
+                    f"[{record.strategy}] {record.case_id}: rank {rank} · {record.query}", err=True
+                )
+
+            if model is not None:  # warm-up, so the first latency excludes model loading
+                model.invoke("ok")
+            records = evaluator.run(evaluation_dataset, on_record=save)
+    except (ConnectionError, RuntimeError, FileNotFoundError, ValueError) as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=1) from error
+
+    typer.echo(format_followup_report(records, top_k))
     typer.echo(f"\nResults: {results}")
 
 

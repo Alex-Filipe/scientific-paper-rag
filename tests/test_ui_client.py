@@ -183,3 +183,23 @@ def test_newer_api_fields_are_ignored_and_bad_payloads_raise() -> None:
         to_stream_event(ServerEvent("answer", answer | {"citations": [{"index": 1}]}))
     with pytest.raises(ApiError, match="Evento `answer` inesperado"):
         to_stream_event(ServerEvent("answer", answer | {"status": "talvez"}))
+
+
+def test_client_lists_opens_and_deletes_conversations(make_service: ServiceFactory) -> None:
+    service = make_service()
+    service.ingest_text("RAG", "RAG combines retrieval with generation.", "rag")
+    client = api(service)
+
+    list(client.stream("What is RAG?", conversation_id="a"))
+    list(client.stream("And generation?", conversation_id="a"))
+    summaries, total = client.conversations(20)
+
+    assert total == 1
+    assert (summaries[0].id, summaries[0].title, summaries[0].turns) == ("a", "What is RAG?", 2)
+    turns = client.conversation("a")
+    assert [turn.question for turn in turns] == ["What is RAG?", "And generation?"]
+    assert turns[0].answer["status"] == "extractive"
+    client.delete_conversation("a")
+    assert client.conversations(20) == ([], 0)
+    with pytest.raises(ApiError, match="404"):
+        client.delete_conversation("a")

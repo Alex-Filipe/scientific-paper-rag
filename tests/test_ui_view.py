@@ -1,9 +1,12 @@
+import re
 from dataclasses import asdict, dataclass
 
 from paper_rag.models import (
     Answer,
     AnswerStatus,
     Citation,
+    ConversationSummary,
+    ConversationTurn,
     ServiceConfig,
     Step,
     SyncFailure,
@@ -270,3 +273,60 @@ def test_model_lines_name_the_reranker() -> None:
     assert "Reordenação: `org/cross-encoder` (20 candidatos)" in lines
     assert not any(line.startswith("Reordenação") for line in view.model_lines(config()))
     assert view.step_title("rerank") == "Reordenação"
+
+
+def summary(title: str, turns: int = 3) -> ConversationSummary:
+    return ConversationSummary("c1", title, turns, "2026-12-02T17:05:00+00:00")
+
+
+def test_conversation_rows_are_short_with_details_on_hover() -> None:
+    long = summary("Qual é o erro top-5 do ResNet-152 como modelo único na validação?")
+
+    label = view.conversation_label(long)
+    assert label.endswith("…") and len(label) == view.CONVERSATION_LABEL_CHARS
+    assert view.conversation_label(summary("E o *top-1*?")) == "E o \\*top-1\\*?"
+    assert re.fullmatch(
+        r"Qual é o erro top-5 do ResNet-152 como modelo único na validação\?  \n"
+        r"3 perguntas · \d\d/12 \d\d:05",
+        view.conversation_help(long),
+    )
+    assert "1 pergunta ·" in view.conversation_help(summary("Q?", turns=1))
+    assert view.more_label(1) == "Ver mais (1 anterior)"
+    assert view.more_label(5) == "Ver mais (5 anteriores)"
+
+
+def test_conversation_texts_explain_the_list_and_the_memory() -> None:
+    memory = config(conversations=True, contextualize=True)
+    no_memory = config(conversations=True, contextualize=False)
+
+    explained = view.conversations_help(memory, 20)
+    assert "continuam aqui depois de reiniciar" in explained
+    assert "20 mais recentes" in explained and "Nada é apagado sozinho" in explained
+    assert "“e o top-1?”" in explained and "Contexto da conversa" in explained
+    assert "memória está desligada" in view.conversations_help(no_memory, 20)
+    assert view.memory_line(memory) == (
+        "Memória: perguntas de continuação reescritas com as últimas 3 trocas"
+    )
+    assert view.memory_line(no_memory) == (
+        "Memória: desligada (cada pergunta é buscada como foi escrita)"
+    )
+    assert view.memory_line(config()) is None  # the API keeps no conversations
+    assert "“e o top-1?”" in view.empty_chat_hint(memory)
+    assert "top-1" not in view.empty_chat_hint(no_memory)
+    assert "top-1" not in view.empty_chat_hint(None)
+    assert view.step_title("contextualize") == "Contexto da conversa"
+
+
+def test_saved_turn_is_drawn_like_one_just_asked() -> None:
+    steps = (Step("retrieve", "4 trechos"), Step("validate", "Números sem suporte (21)."))
+    saved = Answer("Evidências…", AnswerStatus.FALLBACK, (citation(),), steps, "erro")
+    turn = view.saved_turn(
+        ConversationTurn("E o top-1?", saved.to_dict(), draft="O erro é 21% [1].")
+    )
+
+    assert turn.question == "E o top-1?"
+    assert turn.steps == list(steps)
+    assert turn.answer == saved
+    assert turn.discarded_draft == "O erro é 21% [1]."
+    assert turn.seconds is None
+    assert view.summary_label(turn) == "2 passos · resposta descartada"

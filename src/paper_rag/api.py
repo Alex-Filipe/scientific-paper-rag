@@ -5,9 +5,10 @@ from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import FastAPI, HTTPException, Query, Response, UploadFile
+from fastapi import Path as PathParameter
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
@@ -18,6 +19,9 @@ from paper_rag.service import RagService, build_service
 
 # Uvicorn sets up only its own loggers; "uvicorn.error" is its general log, not just errors.
 logger = logging.getLogger("uvicorn.error")
+CONVERSATION_ID = r"^[A-Za-z0-9_-]{1,64}$"
+"""Conversation ids are chosen by the client (the screen uses a UUID) and are the thread ids."""
+ConversationId = Annotated[str, PathParameter(pattern=CONVERSATION_ID)]
 
 
 class DocumentRequest(BaseModel):
@@ -33,9 +37,15 @@ class QuestionRequest(BaseModel):
     """Override `RAG_GRADE_DOCUMENTS` for this question (needs an LLM)."""
     validate_numbers: bool | None = None
     """Override `RAG_VALIDATE_NUMBERS` for this question."""
+    conversation_id: str | None = Field(default=None, pattern=CONVERSATION_ID)
+    """Join this conversation (created on first use); omitted, the question stands alone."""
 
-    def options(self) -> dict[str, bool | None]:
-        return {"grade_documents": self.grade_documents, "validate_numbers": self.validate_numbers}
+    def options(self) -> dict[str, Any]:
+        return {
+            "grade_documents": self.grade_documents,
+            "validate_numbers": self.validate_numbers,
+            "conversation_id": self.conversation_id,
+        }
 
 
 def _sse(event: str, data: object) -> str:
@@ -153,6 +163,37 @@ def create_app(service: RagService | None = None) -> FastAPI:
                 yield _sse("error", {"detail": str(error)})
 
         return StreamingResponse(encode(events), media_type="text/event-stream")
+
+    @application.get("/conversations")
+    def list_conversations(
+        limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    ) -> dict[str, object]:
+        """The most recent conversations first; `total` counts them all (for "Ver mais")."""
+        try:
+            summaries, total = rag.conversation_list(limit)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+        return {"conversations": [asdict(summary) for summary in summaries], "total": total}
+
+    @application.get("/conversations/{conversation_id}")
+    def open_conversation(conversation_id: ConversationId) -> dict[str, object]:
+        try:
+            conversation = rag.conversation(conversation_id)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+        if conversation is None:
+            raise HTTPException(status_code=404, detail="Conversation not found")
+        return conversation.to_dict()
+
+    @application.delete("/conversations/{conversation_id}", status_code=204)
+    def delete_conversation(conversation_id: ConversationId) -> Response:
+        try:
+            deleted = rag.delete_conversation(conversation_id)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Conversation not found")
+        return Response(status_code=204)
 
     return application
 

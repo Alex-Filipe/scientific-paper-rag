@@ -78,6 +78,10 @@ class ServiceConfig:
     """Candidates per ranker in the hybrid search; the reranker reorders this many fused ones."""
     papers_dir: str | None = None
     """Folder that `POST /documents/sync` mirrors into the index; None when not configured."""
+    conversations: bool = False
+    """The API keeps conversations (`RAG_CONVERSATIONS_DB`) and accepts `conversation_id`."""
+    contextualize: bool = False
+    """Follow-up questions are rewritten with the conversation before the search (needs an LLM)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,6 +104,42 @@ class SyncReport:
     unchanged: tuple[str, ...] = ()
     removed: tuple[str, ...] = ()
     failed: tuple[SyncFailure, ...] = ()
+
+    def to_dict(self) -> dict[str, object]:
+        return asdict(self)
+
+
+@dataclass(frozen=True, slots=True)
+class ConversationTurn:
+    question: str
+    """As the user typed it (a follow-up stays short; the rewrite is in the answer's steps)."""
+    answer: dict[str, object]
+    """The answer as `POST /questions` returns it (`Answer.to_dict`)."""
+    draft: str = ""
+    """The model's draft before validation, so a fallback can show what was discarded."""
+
+
+@dataclass(frozen=True, slots=True)
+class ConversationSummary:
+    """One line of `GET /conversations`."""
+
+    id: str
+    title: str
+    """The first question, shortened."""
+    turns: int
+    updated_at: str
+    """ISO 8601 time (UTC) of the last answer."""
+
+
+@dataclass(frozen=True, slots=True)
+class Conversation:
+    id: str
+    title: str
+    updated_at: str
+    turns: tuple[ConversationTurn, ...]
+
+    def summary(self) -> ConversationSummary:
+        return ConversationSummary(self.id, self.title, len(self.turns), self.updated_at)
 
     def to_dict(self) -> dict[str, object]:
         return asdict(self)

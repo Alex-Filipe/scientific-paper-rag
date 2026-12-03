@@ -165,3 +165,89 @@ def test_unreachable_api_disables_the_chat() -> None:
     assert not app.exception
     assert "Não consegui falar com a API" in texts(app.sidebar.error)
     assert app.chat_input[0].disabled
+
+
+def test_first_question_starts_a_conversation_listed_in_the_sidebar(service: RagService) -> None:
+    app = screen(service)
+    assert "Nenhuma conversa ainda" in texts(app.sidebar.caption)
+    heading = next(caption for caption in app.sidebar.caption if caption.value == "Conversas")
+    assert "20 mais recentes" in heading.help
+    assert "Nada é apagado sozinho" in heading.help
+
+    app.chat_input[0].set_value("What reaches 4.49% top-5 error?").run()
+
+    assert not app.exception
+    conversation_id = app.session_state["conversation_id"]
+    opened = app.button(key=f"open_{conversation_id}")
+    assert opened.label == "What reaches 4.49% top-5 er…"  # cut to fit beside the delete icon
+    assert "top-5 error?" in opened.help and "1 pergunta ·" in opened.help  # the full title
+    assert opened.icon == ":material/chat_bubble:"  # the open conversation is marked
+
+    app.chat_input[0].set_value("And the top-1 error?").run()
+
+    summaries, total = service.conversation_list()
+    assert total == 1 and summaries[0].turns == 2
+    assert app.session_state["conversation_id"] == conversation_id
+
+    app.sidebar.button[0].click().run()  # "Nova conversa"
+
+    assert app.session_state["conversation_id"] is None
+    assert not app.chat_message
+
+
+def test_opening_and_deleting_a_conversation(service: RagService) -> None:
+    service.ask("What reaches 4.49% top-5 error?", conversation_id="first")
+    service.ask("And on CIFAR?", conversation_id="first")
+    service.ask("Another subject?", conversation_id="second")
+    app = screen(service)
+
+    keys = [button.key for button in app.sidebar.button if button.key]
+    assert keys[:4] == ["open_second", "delete_second", "open_first", "delete_first"]
+
+    app.button(key="open_first").click().run()
+
+    assert not app.exception
+    questions = [turn.question for turn in app.session_state["turns"]]
+    assert questions == ["What reaches 4.49% top-5 error?", "And on CIFAR?"]
+    assert [message.name for message in app.chat_message] == ["user", "assistant"] * 2
+    assert app.status[0].label == "3 passos"  # saved turns have no time
+    assert app.button(key="open_first").icon == ":material/chat_bubble:"
+
+    app.button(key="delete_first").click().run()
+
+    assert service.conversation("first") is None
+    assert app.session_state["conversation_id"] is None  # the open one was deleted
+    assert not app.chat_message
+    assert [button.key for button in app.sidebar.button if button.key][:2] == [
+        "open_second",
+        "delete_second",
+    ]
+
+
+def test_sidebar_lists_twenty_conversations_and_shows_more(service: RagService) -> None:
+    for number in range(21):
+        service.ask(f"Question {number}?", conversation_id=f"c{number}")
+    app = screen(service)
+
+    opened = [button for button in app.sidebar.button if (button.key or "").startswith("open_")]
+    assert len(opened) == 20
+    assert opened[0].label == "Question 20?"  # newest first
+    more = next(button for button in app.sidebar.button if button.label.startswith("Ver mais"))
+    assert more.label == "Ver mais (1 anterior)"
+
+    more.click().run()
+
+    opened = [button for button in app.sidebar.button if (button.key or "").startswith("open_")]
+    assert len(opened) == 21
+    assert not any(button.label.startswith("Ver mais") for button in app.sidebar.button)
+
+
+def test_without_conversations_the_sidebar_has_no_list(make_service: ServiceFactory) -> None:
+    app = screen(make_service(conversations_db=None))
+
+    assert not app.exception
+    assert "Conversas" not in texts(app.sidebar.caption)
+    app.chat_input[0].set_value("What is RAG?").run()
+
+    assert not app.exception
+    assert app.session_state["turns"][0].answer.status == "abstained"  # empty index, no list

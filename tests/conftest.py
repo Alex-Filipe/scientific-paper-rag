@@ -73,8 +73,13 @@ def make_pdf(pages: Sequence[Sequence[str]]) -> bytes:
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     # No papers folder unless a test asks for one: the default (`data/artigos`) is relative to
-    # the working directory, and an API started on it would create and sync it there.
-    return Settings(chroma_dir=tmp_path / "chroma", papers_dir=None)
+    # the working directory, and an API started on it would create and sync it there. The
+    # conversations go to the test's folder for the same reason.
+    return Settings(
+        chroma_dir=tmp_path / "chroma",
+        papers_dir=None,
+        conversations_db=tmp_path / "conversations.sqlite",
+    )
 
 
 @pytest.fixture

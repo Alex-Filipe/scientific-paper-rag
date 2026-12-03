@@ -50,6 +50,11 @@ class Settings:
     papers_dir: Path | None = Path("data/artigos")
     """Folder of papers mirrored into the index when the API starts and on `POST /documents/sync`
     (created if missing). `RAG_PAPERS_DIR=` (empty) turns it off; the screen then offers uploads."""
+    conversations_db: Path | None = Path(".data/conversations.sqlite")
+    """SQLite file of LangGraph's checkpointer, one thread per conversation. `RAG_CONVERSATIONS_DB=`
+    (empty) turns conversations off: every question is then answered on its own."""
+    contextualize: bool = True
+    """Rewrite follow-up questions ("e o top-1?") with the conversation before the search."""
 
     @classmethod
     def from_environment(cls) -> "Settings":
@@ -77,4 +82,6 @@ class Settings:
             rerank=_env_bool("RAG_RERANK", defaults.rerank),
             rerank_model=os.getenv("RAG_RERANK_MODEL", defaults.rerank_model),
             papers_dir=_env_path("RAG_PAPERS_DIR", defaults.papers_dir),
+            conversations_db=_env_path("RAG_CONVERSATIONS_DB", defaults.conversations_db),
+            contextualize=_env_bool("RAG_CONTEXTUALIZE", defaults.contextualize),
         )

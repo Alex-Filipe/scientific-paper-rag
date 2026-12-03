@@ -294,7 +294,16 @@ def test_trace_keeps_node_updates(make_service: ServiceFactory) -> None:
 
     trace = traced.trace("What is RAG?")
 
-    assert [node for node, _ in trace.updates] == ["retrieve", "grade", "generate", "validate"]
+    # `contextualize` and `remember` run outside conversations too, with nothing to do or keep.
+    assert [node for node, _ in trace.updates] == [
+        "contextualize",
+        "retrieve",
+        "grade",
+        "generate",
+        "validate",
+        "remember",
+    ]
+    assert trace.updates[0] == ("contextualize", {})
     assert trace.answer.status is AnswerStatus.ANSWERED
     assert len(trace.contexts) == 1
 

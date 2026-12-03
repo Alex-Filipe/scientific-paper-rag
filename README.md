@@ -11,10 +11,12 @@ externo ou chave de API; a síntese com LLM é opcional.
 Ollama, Docling e reranker, gravada em tempo real num MacBook M4: os passos do grafo, a resposta
 citando `[1]` e a fonte com página, seção e o número grifado.*
 
-![Arquitetura: ingestão (loader, text splitter, embeddings, Chroma) e o grafo LangGraph da pergunta (retrieve, rerank, grade, rewrite ou abstain, generate, validate ou fallback)](docs/assets/architecture.svg)
+![Arquitetura: ingestão (loader, text splitter, embeddings, Chroma), memória da conversa (checkpointer SQLite) e o grafo LangGraph da pergunta (contextualize, retrieve, rerank, grade, rewrite ou abstain, generate, validate ou fallback, remember)](docs/assets/architecture.svg)
 
 Os nós tracejados são opcionais; por padrão o fluxo é linear: `retrieve -> generate`, mais o
-`validate` quando há LLM.
+`validate` quando há LLM. Numa conversa, o checkpointer do LangGraph guarda o estado do grafo por
+conversa: `contextualize` reescreve a pergunta de continuação com o histórico antes da busca, e
+`remember` anexa a pergunta e a resposta ao histórico.
 
 | Etapa | Tecnologia |
 |---|---|
@@ -25,6 +27,7 @@ Os nós tracejados são opcionais; por padrão o fluxo é linear: `retrieve -> g
 | Reordenação | Cross-encoder multilíngue pré-treinado (FastEmbed, ONNX), opcional |
 | Geração | `ChatOllama` (local) ou `ChatOpenAI` (Responses API), com citações validadas |
 | Orquestração | LangGraph: busca, geração e validação das citações e dos números; avaliação dos trechos e reescrita da pergunta opcionais |
+| Conversas | Checkpointer do LangGraph (`SqliteSaver`, uma thread por conversa) com reescrita das perguntas de continuação |
 | Entrada | CLI (Typer), API FastAPI com streaming SSE e tela Streamlit |
 
 Detalhes e decisões em [`docs/architecture.md`](docs/architecture.md).
@@ -69,20 +72,37 @@ API interativa: `http://127.0.0.1:8000/docs`.
 | `POST /documents/sync` | Sincroniza agora a pasta de `RAG_PAPERS_DIR` (a API também sincroniza ao subir), como `paper-rag ingest <pasta>`, e devolve o que foi adicionado, atualizado, mantido, removido ou falhou |
 | `POST /questions` | Resposta estruturada: texto, status, citações (página, seção, trecho inteiro em `text`, início em `excerpt` e, com o reranker, `search_rank` e `rerank_score`) e passos do grafo |
 | `POST /questions/stream` | Mesmo fluxo via Server-Sent Events: `step`, `token` e `answer` (o `answer` final prevalece sobre os tokens) |
+| `GET /conversations` | Conversas mais recentes primeiro (`limit`, padrão 20) e o total: id, título (1ª pergunta), nº de perguntas e hora da última |
+| `GET /conversations/{id}` | Abre uma conversa: cada pergunta com a resposta completa (como em `POST /questions`) e o rascunho do modelo |
+| `DELETE /conversations/{id}` | Apaga a conversa |
 
 As duas rotas de pergunta aceitam, além de `question` e `top_k`, as chaves opcionais
 `grade_documents` e `validate_numbers`, que valem só para aquela pergunta e substituem
-`RAG_GRADE_DOCUMENTS` e `RAG_VALIDATE_NUMBERS`.
+`RAG_GRADE_DOCUMENTS` e `RAG_VALIDATE_NUMBERS`, e `conversation_id`: a pergunta entra nessa
+conversa (criada no primeiro uso; o id é escolhido pelo cliente, como um UUID), é lida à luz das
+anteriores e fica guardada. Sem `conversation_id`, a pergunta é respondida sozinha e nada é
+guardado (CLI e avaliação continuam assim).
+
+**Conversas:** guardadas pelo checkpointer do LangGraph em `.data/conversations.sqlite`
+(`RAG_CONVERSATIONS_DB`; vazio desliga), por isso sobrevivem a reiniciar a API. Fica só o último
+checkpoint de cada conversa, que já tem o histórico inteiro, e nenhuma é apagada sozinha. Uma
+pergunta de continuação ("e o top-1?") é reescrita com as 3 últimas trocas antes da busca
+(`RAG_CONTEXTUALIZE`, padrão ligado; sem LLM a pergunta passa como foi escrita). Medição em
+[`docs/architecture.md`](docs/architecture.md#memória-da-conversa).
 
 ## Tela (Streamlit)
 
-Chat sobre a API. A barra lateral tem, no topo, o título e "Nova conversa"; embaixo, uma linha
+Chat sobre a API. A barra lateral tem, no topo, o título e "Nova conversa" e, logo abaixo, as
+conversas guardadas: as 20 mais recentes, com "Ver mais" para as anteriores; um clique abre a
+conversa e a lixeira ao lado a apaga. O "?" do título "Conversas" explica onde elas ficam, o limite
+da lista e a memória; o passo "Contexto da conversa" mostra como a pergunta de continuação foi
+reescrita. Embaixo, uma linha
 com a contagem dos artigos indexados ("34 artigos indexados"), e não a lista, que não caberia com
 centenas de artigos. Com a pasta de artigos (padrão), um botão pequeno ao lado da contagem
 sincroniza a pasta na hora; sem ela (`RAG_PAPERS_DIR=`), aparece "Adicionar artigo" (upload). Dois
 blocos recolhidos guardam o resto: "Ajustes da resposta" ("Mostrar fontes", trechos por resposta,
 "avaliar trechos" e "validar números") e "Sobre o sistema" (modelo, busca, reordenação, leitura de
-PDF, pasta e endereço da API). Os passos do grafo aparecem enquanto a resposta é gerada, e cada
+PDF, memória, pasta e endereço da API). Os passos do grafo aparecem enquanto a resposta é gerada, e cada
 resposta traz o selo do status (`respondida`, `fallback`, `não verificada`, `abstenção`,
 `extrativa`) e as citações `[n]`. A chave "Mostrar fontes" (desligada por padrão) mostra de onde
 veio cada resposta: o trecho inteiro com página, com as citadas abertas e os números da resposta
@@ -248,3 +268,18 @@ O relatório traz acertos, parciais, erradas com citação válida, abstenções
 `fallback`, falsos negativos do `grade`, chamadas ao LLM, tokens e latência por pergunta, além de
 uma comparação pareada com o fluxo linear. Os vereditos são lexicais (fatos esperados na
 resposta); confira as respostas no JSONL gerado.
+
+As perguntas de **continuação** ("e o top-1?") têm uma avaliação da busca própria, também fora
+do CI: 23 casos sobre o mesmo artigo (17 continuações e 6 trocas de assunto), cada um com a
+conversa anterior. O comando busca cada pergunta de quatro formas (como foi digitada, colada à
+anterior, reescrita pelo nó `contextualize` e reescrita à mão) e conta em quantos casos o
+trecho-gabarito ficou no top-k:
+
+```bash
+RAG_GENERATION_BACKEND=ollama RAG_PDF_PARSER=docling RAG_RERANK=true \
+  paper-rag evaluate-followups --papers-dir ~/Downloads
+```
+
+Com um artigo só, a reescrita do `qwen2.5:1.5b-instruct` empata com a pergunta como foi digitada
+(13 de 17 continuações); a versão escrita à mão chega a 16. Os resultados e o porquê da memória
+ligada estão em [Memória da conversa](docs/architecture.md#memória-da-conversa).

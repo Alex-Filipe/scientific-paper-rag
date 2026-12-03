@@ -2,7 +2,7 @@ import hashlib
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.documents import Document
@@ -10,7 +10,9 @@ from langchain_core.messages import BaseMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import Overwrite
 
+from paper_rag.conversations import ConversationStore, thread_config
 from paper_rag.documents import (
     PdfParser,
     load_file,
@@ -21,14 +23,13 @@ from paper_rag.documents import (
 )
 from paper_rag.embeddings import create_embeddings
 from paper_rag.generation import GenerationBackend, create_chat_model, create_grader_model
-from paper_rag.graph import RagNodes, RagState, build_graph
+from paper_rag.graph import RagNodes, RagState, answer_from_state, build_graph
 from paper_rag.models import (
     Answer,
-    AnswerStatus,
-    Citation,
+    Conversation,
+    ConversationSummary,
     DocumentInfo,
     ServiceConfig,
-    Step,
     SyncFailure,
     SyncReport,
 )
@@ -37,7 +38,6 @@ from paper_rag.retrieval import HybridSearch, RetrievalMode
 from paper_rag.settings import Settings
 from paper_rag.vectorstore import ChunkIndex
 
-EXCERPT_CHARS = 280
 FOLDER_KEY = "folder"
 """Chunk metadata: resolved folder a document was synced from (absent for uploads)."""
 FINGERPRINT_KEY = "fingerprint"
@@ -67,6 +67,13 @@ class RagService:
     """Settings the service was built from; only used to describe it (`config`)."""
     reranker: Reranker | None = None
     """Same reranker as the graph's rerank node, so `retrieve` returns what the graph sees."""
+    conversations: ConversationStore | None = None
+    """Checkpointer of the conversations; None answers every question on its own."""
+    _threaded: CompiledStateGraph[RagState, None, RagState, RagState] | None = field(
+        default=None, init=False, repr=False
+    )
+    """`graph` compiled again with the checkpointer (see `_conversation_graph`)."""
+    _threaded_from: object = field(default=None, init=False, repr=False)
 
     def ingest_text(self, title: str, text: str, source: str) -> int:
         return self._ingest([Document(page_content=text)], title=title, source=source)
@@ -192,7 +199,21 @@ class RagService:
             rerank_model=self.reranker.model_name if self.reranker else None,
             candidate_k=self.search.candidate_k,
             papers_dir=str(settings.papers_dir) if settings.papers_dir else None,
+            conversations=self.conversations is not None,
+            contextualize=bool(model) and settings.contextualize,
         )
+
+    def conversation_list(self, limit: int = 20) -> tuple[list[ConversationSummary], int]:
+        """The `limit` most recent conversations and how many there are in all."""
+        store = self._store()
+        return store.summaries(limit), store.count()
+
+    def conversation(self, conversation_id: str) -> Conversation | None:
+        return self._store().get(conversation_id)
+
+    def delete_conversation(self, conversation_id: str) -> bool:
+        """Forget a conversation; False when there is none with this id."""
+        return self._store().delete(conversation_id)
 
     def ask(
         self,
@@ -201,10 +222,18 @@ class RagService:
         *,
         grade_documents: bool | None = None,
         validate_numbers: bool | None = None,
+        conversation_id: str | None = None,
     ) -> Answer:
-        """Answer a question; `grade_documents`/`validate_numbers` override the settings."""
+        """Answer a question; `grade_documents`/`validate_numbers` override the settings.
+
+        With `conversation_id` the question joins that conversation (created on first use):
+        a follow-up is read in the light of the earlier ones, and the answer is kept.
+        """
         state = self._initial_state(question, top_k, grade_documents, validate_numbers)
-        return _to_answer(self.graph.invoke(state))
+        graph, config = self._runner(conversation_id)
+        final_state = graph.invoke(state, config, durability=_durability(conversation_id))
+        self._settle(conversation_id)
+        return answer_from_state(final_state)
 
     def trace(
         self,
@@ -228,7 +257,7 @@ class RagService:
             else:
                 final_state = cast(dict[str, Any], chunk)
         return Trace(
-            answer=_to_answer(final_state),
+            answer=answer_from_state(final_state),
             contexts=tuple(final_state.get("contexts", [])),
             updates=tuple(updates),
         )
@@ -240,15 +269,26 @@ class RagService:
         *,
         grade_documents: bool | None = None,
         validate_numbers: bool | None = None,
+        conversation_id: str | None = None,
     ) -> Iterator[dict[str, Any]]:
         """Validate eagerly, then yield `step`, `token` and a final `answer` event."""
-        return self._stream(self._initial_state(question, top_k, grade_documents, validate_numbers))
+        state = self._initial_state(question, top_k, grade_documents, validate_numbers)
+        graph, config = self._runner(conversation_id)
+        return self._stream(graph, config, state, conversation_id)
 
-    def _stream(self, initial_state: RagState) -> Iterator[dict[str, Any]]:
+    def _stream(
+        self,
+        graph: CompiledStateGraph[RagState, None, RagState, RagState],
+        config: RunnableConfig,
+        initial_state: RagState,
+        conversation_id: str | None,
+    ) -> Iterator[dict[str, Any]]:
         final_state: dict[str, Any] = {}
-        for mode, chunk in self.graph.stream(
+        for mode, chunk in graph.stream(
             initial_state,
+            config,
             stream_mode=["updates", "messages", "values"],
+            durability=_durability(conversation_id),
         ):
             if mode == "updates":
                 updates = cast(dict[str, dict[str, Any] | None], chunk)
@@ -261,7 +301,38 @@ class RagService:
                     yield {"event": "token", "data": {"text": message.text}}
             elif mode == "values":
                 final_state = cast(dict[str, Any], chunk)
-        yield {"event": "answer", "data": _to_answer(final_state).to_dict()}
+        self._settle(conversation_id)
+        yield {"event": "answer", "data": answer_from_state(final_state).to_dict()}
+
+    def _runner(
+        self, conversation_id: str | None
+    ) -> tuple[CompiledStateGraph[RagState, None, RagState, RagState], RunnableConfig]:
+        if conversation_id is None:
+            return self.graph, {}
+        if not conversation_id.strip():
+            raise ValueError("conversation_id cannot be empty")
+        return self._conversation_graph(), thread_config(conversation_id)
+
+    def _conversation_graph(self) -> CompiledStateGraph[RagState, None, RagState, RagState]:
+        """`graph` with the checkpointer: same nodes, state kept per conversation.
+
+        Compiled from `graph.builder` rather than kept apart, so replacing `graph` (as the tests
+        do with a scripted LLM) changes both; it is compiled again only when `graph` changes.
+        """
+        store = self._store()
+        if self._threaded is None or self._threaded_from is not self.graph:
+            self._threaded = self.graph.builder.compile(checkpointer=store.saver)
+            self._threaded_from = self.graph
+        return self._threaded
+
+    def _settle(self, conversation_id: str | None) -> None:
+        if conversation_id is not None:
+            self._store().keep_latest(conversation_id)
+
+    def _store(self) -> ConversationStore:
+        if self.conversations is None:
+            raise ValueError("Conversations are off: set RAG_CONVERSATIONS_DB to keep them")
+        return self.conversations
 
     def _ingest(
         self,
@@ -311,57 +382,33 @@ class RagService:
         limit = top_k or self.default_top_k
         if limit <= 0:
             raise ValueError("top_k must be positive")
-        state: RagState = {
+        # Every per-question key is set, even to its empty value: in a conversation the
+        # checkpointer brings back the previous question's state, and only `messages` (the
+        # history) must carry over. `Overwrite` bypasses the reducer that appends steps.
+        state = {
             "question": question,
+            "asked": question,
             "top_k": limit,
             "search_query": question.strip(),
             "rewrites": 0,
-            "steps": [],
+            "contexts": [],
+            "draft": "",
+            "answer": "",
+            "status": None,
+            "cited": [],
+            "steps": Overwrite([]),
+            "grade_documents": grade_documents,
+            "validate_numbers": validate_numbers,
         }
-        if grade_documents is not None:
-            state["grade_documents"] = grade_documents
-        if validate_numbers is not None:
-            state["validate_numbers"] = validate_numbers
-        return state
+        return cast(RagState, state)
 
 
-def _to_answer(state: dict[str, Any]) -> Answer:
-    contexts: list[Document] = state.get("contexts", [])
-    cited = set(state.get("cited", []))
-    citations = tuple(
-        Citation(
-            index=index,
-            chunk_id=str(context.metadata.get("chunk_id", context.id or "")),
-            title=str(context.metadata.get("document_title", "")),
-            source=str(context.metadata.get("source", "")),
-            page=_optional_int(context.metadata.get("page")),
-            excerpt=context.page_content[:EXCERPT_CHARS],
-            rank=int(context.metadata.get("rank", index)),
-            score=float(context.metadata.get("score", 0.0)),
-            cited=index in cited,
-            text=context.page_content,
-            section=str(context.metadata.get("section", "")),
-            search_rank=_optional_int(context.metadata.get("search_rank")),
-            rerank_score=_optional_float(context.metadata.get("rerank_score")),
-        )
-        for index, context in enumerate(contexts, start=1)
-    )
-    steps: list[Step] = state.get("steps", [])
-    return Answer(
-        text=str(state.get("answer", "")),
-        status=AnswerStatus(state.get("status", AnswerStatus.ABSTAINED)),
-        citations=citations,
-        steps=tuple(steps),
-        search_query=str(state.get("search_query", "")),
-    )
+def _durability(conversation_id: str | None) -> Literal["exit"] | None:
+    """Save a conversation once per question, when the graph ends, not after every node.
 
-
-def _optional_int(value: object) -> int | None:
-    return value if isinstance(value, int) else None
-
-
-def _optional_float(value: object) -> float | None:
-    return float(value) if isinstance(value, int | float) else None
+    None outside a conversation: there is no checkpointer, and LangGraph warns about the option.
+    """
+    return "exit" if conversation_id is not None else None
 
 
 def build_service(settings: Settings | None = None) -> RagService:
@@ -383,6 +430,9 @@ def build_service(settings: Settings | None = None) -> RagService:
         if resolved.rerank
         else None
     )
+    conversations = (
+        ConversationStore(resolved.conversations_db) if resolved.conversations_db else None
+    )
     nodes = RagNodes(
         search=search,
         llm=create_chat_model(resolved),
@@ -392,6 +442,7 @@ def build_service(settings: Settings | None = None) -> RagService:
         grader=create_grader_model(resolved),
         validate_numbers=resolved.validate_numbers,
         reranker=reranker,
+        contextualize_questions=resolved.contextualize,
     )
     return RagService(
         search=search,
@@ -400,4 +451,5 @@ def build_service(settings: Settings | None = None) -> RagService:
         default_top_k=resolved.top_k,
         settings=resolved,
         reranker=reranker,
+        conversations=conversations,
     )

@@ -3,18 +3,28 @@
 import re
 from collections.abc import Callable, Iterable, Iterator, Set
 from dataclasses import dataclass, field, fields
+from datetime import datetime
 from typing import Literal
 
 from paper_rag.models import (
     Answer,
     AnswerStatus,
     Citation,
+    ConversationSummary,
+    ConversationTurn,
     ServiceConfig,
     Step,
     SyncReport,
 )
 from paper_rag.numbers import NUMBER, claimed_readings, number_readings
-from paper_rag.ui.client import AnswerEvent, ErrorEvent, StepEvent, StreamEvent, TokenEvent
+from paper_rag.ui.client import (
+    AnswerEvent,
+    ErrorEvent,
+    StepEvent,
+    StreamEvent,
+    TokenEvent,
+    answer_from_dict,
+)
 
 MARKDOWN_SPECIAL = re.compile(r"([\\`*_\[\]<>#|~$])")
 LIST_MARKER = re.compile(r"^(\s*)(\d+)([.)])(?=\s)|^(\s*)([-+])(?=\s)")
@@ -70,6 +80,7 @@ MISSING_CITATIONS = "Citações ausentes"
 """Start of the `validate` detail when the draft has no valid `[n]` (see `graph.validate`)."""
 
 STEP_TITLES = {
+    "contextualize": "Contexto da conversa",
     "retrieve": "Busca",
     "rerank": "Reordenação",
     "grade": "Avaliação dos trechos",
@@ -133,6 +144,12 @@ class Turn:
         """
         note = self.validation_note
         return self.discarded_draft if note and note.startswith(MISSING_CITATIONS) else None
+
+
+def saved_turn(turn: ConversationTurn) -> Turn:
+    """A turn of a conversation kept by the API, drawn like one just asked (without the time)."""
+    answer = answer_from_dict(turn.answer)
+    return Turn(question=turn.question, steps=list(answer.steps), draft=turn.draft, answer=answer)
 
 
 def revive(turn: object) -> Turn:
@@ -309,6 +326,65 @@ def model_lines(config: ServiceConfig) -> list[str]:
     sections = references if config.pdf_parser != "pypdf" else ""
     lines.append(f"Leitura de PDF: {config.pdf_parser}{sections}")
     return lines
+
+
+CONVERSATION_LABEL_CHARS = 28
+
+
+def conversations_help(config: ServiceConfig, page: int) -> str:
+    """The tooltip of the “Conversas” heading: where they live, the limit, and the memory."""
+    memory = (
+        "Dentro de uma conversa, perguntas de continuação, como “e o top-1?”, são reescritas com "
+        "as últimas trocas antes da busca; o passo “Contexto da conversa” mostra a reescrita."
+        if config.contextualize
+        else "A memória está desligada (sem LLM ou `RAG_CONTEXTUALIZE=false`): cada pergunta é "
+        "buscada como foi escrita, então repita o assunto nas perguntas de continuação."
+    )
+    return (
+        "As conversas ficam guardadas pela API e continuam aqui depois de reiniciar. A lista "
+        f"mostra as {page} mais recentes; “Ver mais” traz as anteriores. Nada é apagado sozinho: "
+        f"use :material/delete: ao lado de uma conversa para apagá-la. {memory}"
+    )
+
+
+def empty_chat_hint(config: ServiceConfig | None) -> str:
+    hint = (
+        "As respostas citam os trechos como [1], [2]…; os passos do grafo aparecem enquanto a "
+        "resposta é gerada."
+    )
+    if config is not None and config.conversations and config.contextualize:
+        hint += " Dá para continuar a pergunta anterior, como em “e o top-1?”."
+    return hint
+
+
+def memory_line(config: ServiceConfig) -> str | None:
+    """The “Sobre o sistema” line on the conversation memory; None without conversations."""
+    if not config.conversations:
+        return None
+    if config.contextualize:
+        return "Memória: perguntas de continuação reescritas com as últimas 3 trocas"
+    return "Memória: desligada (cada pergunta é buscada como foi escrita)"
+
+
+def conversation_label(summary: ConversationSummary) -> str:
+    title = summary.title
+    if len(title) > CONVERSATION_LABEL_CHARS:
+        title = title[: CONVERSATION_LABEL_CHARS - 1].rstrip() + "…"
+    return escape_markdown(title)
+
+
+def conversation_help(summary: ConversationSummary) -> str:
+    """`3 perguntas · 02/12 14:05` (local time), the full title before it."""
+    count = f"{summary.turns} pergunta{'s' if summary.turns != 1 else ''}"
+    try:
+        when = datetime.fromisoformat(summary.updated_at).astimezone().strftime("%d/%m %H:%M")
+    except ValueError:
+        when = summary.updated_at
+    return f"{escape_markdown(summary.title)}  \n{count} · {when}"
+
+
+def more_label(hidden: int) -> str:
+    return f"Ver mais ({hidden} anterior{'es' if hidden != 1 else ''})"
 
 
 def grade_warning(config: ServiceConfig) -> str | None:

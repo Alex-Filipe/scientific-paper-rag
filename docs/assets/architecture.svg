@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 820" width="900" height="820" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
-  <title>Arquitetura do Scientific Paper RAG: ingestão e grafo LangGraph da pergunta</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1010" width="900" height="1010" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>Arquitetura do Scientific Paper RAG: ingestão, memória da conversa e grafo LangGraph da pergunta</title>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
@@ -24,7 +24,7 @@
     </style>
   </defs>
 
-  <rect width="900" height="820" rx="18" fill="#0d1117"/>
+  <rect width="900" height="1010" rx="18" fill="#0d1117"/>
   <text x="450" y="40" class="t" style="font-size:20px">Scientific Paper RAG — arquitetura</text>
 
   <!-- ================= Ingestão ================= -->
@@ -56,88 +56,113 @@
   <text x="170" y="518" class="s sb">índice local persistido</text>
 
   <!-- Chroma -> retrieve -->
-  <path d="M290,503 H325 V218 H408" class="ln" marker-end="url(#a)"/>
-  <text x="331" y="360" class="s sn" style="text-anchor:start" transform="rotate(-90 331 360)">consulta o índice</text>
+  <path d="M290,503 H325 V323 H408" class="ln" marker-end="url(#a)"/>
+  <text x="331" y="480" class="s sn" style="text-anchor:start" transform="rotate(-90 331 480)">consulta o índice</text>
+
+  <!-- ================= Memória da conversa ================= -->
+  <rect x="30" y="590" width="280" height="140" rx="12" fill="none" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="7 5"/>
+  <text x="170" y="616" class="t" style="fill:#f59e0b">Memória da conversa</text>
+  <rect x="50" y="632" width="240" height="56" rx="8" class="orange"/>
+  <text x="170" y="656" class="t">Checkpointer</text>
+  <text x="170" y="675" class="s so">SqliteSaver · estado por thread</text>
+  <text x="170" y="712" class="s sn">uma thread por conversa (conversation_id)</text>
+
+  <!-- checkpointer <-> grafo -->
+  <path d="M292,660 H343" stroke="#f59e0b" stroke-width="1.4" fill="none" marker-start="url(#ao)" marker-end="url(#ao)"/>
 
   <!-- ================= Legenda ================= -->
-  <text x="40" y="608" class="l" style="font-weight:600">Legenda</text>
-  <rect x="40" y="624" width="16" height="16" rx="4" class="blue"/>
-  <text x="66" y="637" class="l">LangChain</text>
-  <rect x="40" y="652" width="16" height="16" rx="4" class="orange"/>
-  <text x="66" y="665" class="l">LangGraph (controle do fluxo)</text>
-  <rect x="40" y="680" width="16" height="16" rx="4" class="green"/>
-  <text x="66" y="693" class="l">Modelo pré-treinado (ONNX)</text>
-  <rect x="40" y="708" width="16" height="16" rx="4" class="neutral"/>
-  <text x="66" y="721" class="l">Entrada e saída</text>
-  <rect x="40" y="736" width="16" height="16" rx="4" fill="none" stroke="#8b949e" stroke-width="1.4" stroke-dasharray="4 3"/>
-  <text x="66" y="749" class="l">Opcional (desligado por padrão)</text>
+  <text x="40" y="772" class="l" style="font-weight:600">Legenda</text>
+  <rect x="40" y="788" width="16" height="16" rx="4" class="blue"/>
+  <text x="66" y="801" class="l">LangChain</text>
+  <rect x="40" y="816" width="16" height="16" rx="4" class="orange"/>
+  <text x="66" y="829" class="l">LangGraph (fluxo e memória)</text>
+  <rect x="40" y="844" width="16" height="16" rx="4" class="green"/>
+  <text x="66" y="857" class="l">Modelo pré-treinado (ONNX)</text>
+  <rect x="40" y="872" width="16" height="16" rx="4" class="neutral"/>
+  <text x="66" y="885" class="l">Entrada e saída</text>
+  <rect x="40" y="900" width="16" height="16" rx="4" fill="none" stroke="#8b949e" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <text x="66" y="913" class="l">Opcional (desligado por padrão)</text>
 
   <!-- ================= Pergunta (LangGraph) ================= -->
-  <rect x="345" y="70" width="535" height="720" rx="12" fill="none" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="7 5"/>
+  <rect x="345" y="70" width="535" height="915" rx="12" fill="none" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="7 5"/>
   <text x="560" y="96" class="t" style="fill:#f59e0b">LangGraph — orquestração da pergunta</text>
 
   <rect x="410" y="115" width="300" height="56" rx="8" class="neutral"/>
   <text x="560" y="139" class="t">Pergunta do usuário</text>
   <text x="560" y="158" class="s sn">CLI · API FastAPI (SSE) · Streamlit</text>
-  <line x1="560" y1="171" x2="560" y2="188" class="ln" marker-end="url(#a)"/>
+  <line x1="560" y1="171" x2="560" y2="203" class="ln" marker-end="url(#a)"/>
 
-  <rect x="410" y="190" width="300" height="56" rx="8" class="blue"/>
-  <text x="560" y="214" class="t">retrieve — top 20</text>
-  <text x="560" y="233" class="s sb">BM25 + vetores, fusão RRF</text>
-  <line x1="560" y1="246" x2="560" y2="278" class="ln" marker-end="url(#a)"/>
+  <rect x="410" y="205" width="300" height="56" rx="8" class="blue"/>
+  <text x="560" y="229" class="t">contextualize</text>
+  <text x="560" y="248" class="s sb">“e o top-1?” → pergunta completa (LLM)</text>
+  <line x1="560" y1="261" x2="560" y2="293" class="ln" marker-end="url(#a)"/>
 
-  <rect x="410" y="280" width="300" height="56" rx="8" class="green opt"/>
-  <text x="560" y="304" class="t">rerank — top_k</text>
-  <text x="560" y="323" class="s sg">cross-encoder multilíngue (FastEmbed)</text>
-  <line x1="560" y1="336" x2="560" y2="368" class="ln" marker-end="url(#a)"/>
+  <rect x="410" y="295" width="300" height="56" rx="8" class="blue"/>
+  <text x="560" y="319" class="t">retrieve — top 20</text>
+  <text x="560" y="338" class="s sb">BM25 + vetores, fusão RRF</text>
+  <line x1="560" y1="351" x2="560" y2="383" class="ln" marker-end="url(#a)"/>
+
+  <rect x="410" y="385" width="300" height="56" rx="8" class="green opt"/>
+  <text x="560" y="409" class="t">rerank — top_k</text>
+  <text x="560" y="428" class="s sg">cross-encoder multilíngue (FastEmbed)</text>
+  <line x1="560" y1="441" x2="560" y2="473" class="ln" marker-end="url(#a)"/>
 
   <!-- grade -->
-  <polygon points="560,370 690,420 560,470 430,420" class="orange opt"/>
-  <text x="560" y="416" class="t" style="font-size:14px">grade (LLM)</text>
-  <text x="560" y="434" class="s so">Os trechos ajudam?</text>
+  <polygon points="560,475 690,525 560,575 430,525" class="orange opt"/>
+  <text x="560" y="521" class="t" style="font-size:14px">grade (LLM)</text>
+  <text x="560" y="539" class="s so">Os trechos ajudam?</text>
 
   <!-- Não -> rewrite / abstain -->
-  <path d="M690,420 H712" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="5 4" fill="none"/>
-  <text x="742" y="429" class="s so" style="text-anchor:start">Não</text>
-  <path d="M712,385 V465" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="5 4" fill="none"/>
-  <path d="M712,385 H733" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="5 4" fill="none" marker-end="url(#ao)"/>
-  <path d="M712,465 H733" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="5 4" fill="none" marker-end="url(#ao)"/>
+  <path d="M690,525 H712" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="5 4" fill="none"/>
+  <text x="742" y="534" class="s so" style="text-anchor:start">Não</text>
+  <path d="M712,490 V570" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="5 4" fill="none"/>
+  <path d="M712,490 H733" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="5 4" fill="none" marker-end="url(#ao)"/>
+  <path d="M712,570 H733" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="5 4" fill="none" marker-end="url(#ao)"/>
 
-  <rect x="735" y="360" width="130" height="50" rx="8" class="orange opt"/>
-  <text x="800" y="381" class="t" style="font-size:14px">rewrite</text>
-  <text x="800" y="399" class="s so">reformula (LLM)</text>
+  <rect x="735" y="465" width="130" height="50" rx="8" class="orange opt"/>
+  <text x="800" y="486" class="t" style="font-size:14px">rewrite</text>
+  <text x="800" y="504" class="s so">reformula (LLM)</text>
 
-  <rect x="735" y="440" width="130" height="50" rx="8" class="orange opt"/>
-  <text x="800" y="461" class="t" style="font-size:14px">abstain</text>
-  <text x="800" y="479" class="s so">sem reescritas</text>
+  <rect x="735" y="545" width="130" height="50" rx="8" class="orange opt"/>
+  <text x="800" y="566" class="t" style="font-size:14px">abstain</text>
+  <text x="800" y="584" class="s so">sem reescritas</text>
 
   <!-- rewrite -> retrieve -->
-  <path d="M800,360 V218 H712" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="5 4" fill="none" marker-end="url(#ao)"/>
-  <text x="806" y="290" class="s so" style="text-anchor:start">nova busca</text>
+  <path d="M800,465 V323 H712" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="5 4" fill="none" marker-end="url(#ao)"/>
+  <text x="806" y="395" class="s so" style="text-anchor:start">nova busca</text>
 
   <!-- Sim -> generate -->
-  <line x1="560" y1="470" x2="560" y2="513" stroke="#22c55e" stroke-width="1.4" marker-end="url(#a)"/>
-  <text x="570" y="496" class="s sg" style="text-anchor:start">Sim</text>
+  <line x1="560" y1="575" x2="560" y2="618" stroke="#22c55e" stroke-width="1.4" marker-end="url(#a)"/>
+  <text x="570" y="601" class="s sg" style="text-anchor:start">Sim</text>
 
-  <rect x="410" y="515" width="300" height="56" rx="8" class="blue"/>
-  <text x="560" y="539" class="t">generate</text>
-  <text x="560" y="558" class="s sb">ChatOllama · ChatOpenAI · extrativo</text>
-  <line x1="560" y1="571" x2="560" y2="603" class="ln" marker-end="url(#a)"/>
+  <rect x="410" y="620" width="300" height="56" rx="8" class="blue"/>
+  <text x="560" y="644" class="t">generate</text>
+  <text x="560" y="663" class="s sb">ChatOllama · ChatOpenAI · extrativo</text>
+  <line x1="560" y1="676" x2="560" y2="708" class="ln" marker-end="url(#a)"/>
 
-  <rect x="410" y="605" width="300" height="56" rx="8" class="orange"/>
-  <text x="560" y="629" class="t">validate</text>
-  <text x="560" y="648" class="s so">confere as citações [n] e os números</text>
-  <line x1="560" y1="661" x2="560" y2="703" class="ln" marker-end="url(#a)"/>
-  <text x="570" y="686" class="s sg" style="text-anchor:start">ok</text>
+  <rect x="410" y="710" width="300" height="56" rx="8" class="orange"/>
+  <text x="560" y="734" class="t">validate</text>
+  <text x="560" y="753" class="s so">confere as citações [n] e os números</text>
+  <line x1="560" y1="766" x2="560" y2="808" class="ln" marker-end="url(#a)"/>
+  <text x="570" y="791" class="s sg" style="text-anchor:start">ok</text>
 
   <!-- validate falhou -> fallback -->
-  <path d="M710,633 H800 V706" stroke="#f59e0b" stroke-width="1.4" fill="none" marker-end="url(#ao)"/>
-  <text x="755" y="625" class="s so">falhou</text>
-  <rect x="735" y="708" width="130" height="50" rx="8" class="orange"/>
-  <text x="800" y="729" class="t" style="font-size:14px">fallback</text>
-  <text x="800" y="747" class="s so">só as evidências</text>
+  <path d="M710,738 H733" stroke="#f59e0b" stroke-width="1.4" fill="none" marker-end="url(#ao)"/>
+  <rect x="735" y="713" width="130" height="50" rx="8" class="orange"/>
+  <text x="800" y="734" class="t" style="font-size:14px">fallback</text>
+  <text x="800" y="752" class="s so">só as evidências</text>
+  <text x="800" y="706" class="s so">falhou</text>
 
-  <rect x="410" y="705" width="300" height="56" rx="8" class="neutral"/>
-  <text x="560" y="729" class="t">Resposta com citações</text>
-  <text x="560" y="748" class="s sn">documento · página · seção</text>
+  <!-- fallback e abstain -> remember -->
+  <path d="M800,763 V826 H712" stroke="#f59e0b" stroke-width="1.4" fill="none" marker-end="url(#ao)"/>
+  <path d="M865,570 H874 V850 H712" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="5 4" fill="none" marker-end="url(#ao)"/>
+
+  <rect x="410" y="810" width="300" height="56" rx="8" class="orange"/>
+  <text x="560" y="834" class="t">remember</text>
+  <text x="560" y="853" class="s so">anexa pergunta e resposta ao histórico</text>
+  <line x1="560" y1="866" x2="560" y2="898" class="ln" marker-end="url(#a)"/>
+
+  <rect x="410" y="900" width="300" height="56" rx="8" class="neutral"/>
+  <text x="560" y="924" class="t">Resposta com citações</text>
+  <text x="560" y="943" class="s sn">documento · página · seção</text>
 </svg>

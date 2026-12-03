@@ -8,12 +8,14 @@ Monólito modular em Python. O pipeline usa os pacotes mantidos do ecossistema L
 
 ```text
 ingestão:  arquivo -> PaperLoader (pypdf | Docling) -> RecursiveCharacterTextSplitter -> embeddings -> Chroma
-pergunta:  LangGraph (retrieve -> [rerank] -> grade -> [rewrite -> retrieve] -> generate -> validate | abstain)
+pergunta:  LangGraph (contextualize -> retrieve -> [rerank] -> grade -> [rewrite -> retrieve] -> generate -> validate | abstain -> remember)
+conversa:  checkpointer SQLite do LangGraph: o estado do grafo, com o histórico, guardado por conversa (thread)
 ```
 
 Por padrão `grade` e `rewrite` ficam desligados e o fluxo é linear (`retrieve -> generate`); a
 [avaliação da geração](#avaliação-da-geração) explica por quê. O `rerank` (cross-encoder) é
-opcional e só entra no grafo quando ligado ([Reranker](#reranker-cross-encoder)).
+opcional e só entra no grafo quando ligado ([Reranker](#reranker-cross-encoder)). `contextualize`
+e `remember` só fazem algo numa conversa ([Memória da conversa](#memória-da-conversa)).
 
 ## Módulos
 
@@ -25,24 +27,31 @@ opcional e só entra no grafo quando ligado ([Reranker](#reranker-cross-encoder)
 | `vectorstore.py` | `ChunkIndex`: coleção Chroma persistente por espaço de embeddings |
 | `retrieval.py` | `BM25Retriever`, `RRFRetriever` e `HybridSearch` (BM25 + vetores via RRF) |
 | `rerank.py` | `CrossEncoderReranker`: reordena os candidatos da busca com um cross-encoder do FastEmbed (ONNX, extra `rerank`) |
-| `generation.py` | Prompts, fábrica de modelos de chat, validação de citações e modo extrativo |
+| `generation.py` | Prompts (inclusive o da reescrita com o histórico), fábrica de modelos de chat, validação de citações e modo extrativo |
 | `numbers.py` | Leitura de números (`4,49`/`4.49`, `50k`) usada pelo `validate` e pela tela, sem LangChain |
-| `graph.py` | Grafo LangGraph corretivo |
-| `service.py` | `RagService`: ingestão (arquivo, texto ou pasta espelhada com `sync_folder`), busca, `ask` e `stream`, usado por CLI, API e avaliação |
-| `models.py` | Resposta estruturada: texto, status, citações (com página) e passos do grafo |
+| `graph.py` | Grafo LangGraph corretivo, com a reescrita da pergunta de continuação (`contextualize`) e o histórico (`remember`) |
+| `conversations.py` | `ConversationStore`: o `SqliteSaver` do LangGraph aberto no primeiro uso, mais o que ele não oferece (listar, abrir, apagar e manter só o último checkpoint de cada conversa) |
+| `service.py` | `RagService`: ingestão (arquivo, texto ou pasta espelhada com `sync_folder`), busca, `ask` e `stream` (numa conversa, pelo grafo com checkpointer), usado por CLI, API e avaliação |
+| `models.py` | Resposta estruturada: texto, status, citações (com página) e passos do grafo; conversas (perguntas com as respostas e resumo para a lista) |
 | `api.py` / `cli.py` | Portas de entrada; a API expõe streaming por Server-Sent Events e sincroniza a pasta de artigos ao subir (`lifespan`) |
 | `ui/` | Tela Streamlit: `client.py` (cliente `httpx` e parser do SSE), `view.py` (lógica de apresentação sem Streamlit) e `app.py` (a tela) |
-| `evaluation/` | Busca: datasets, Recall@K, MRR e gates do CI. Geração: dataset com artigo real, vereditos, auditoria do `grade` e relatório (só CLI) |
+| `evaluation/` | Busca: datasets, Recall@K, MRR e gates do CI. Geração: dataset com artigo real, vereditos, auditoria do `grade` e relatório (só CLI). Continuações: busca da pergunta de continuação de quatro formas (`followups.py`, só CLI) |
 
 ## Grafo LangGraph
 
 ```text
-START -> retrieve -> [rerank] -> grade --(há trechos úteis)--> generate --(resposta do LLM)--> validate -> END
-                                   |                                \--(extrativo ou abstenção)--> END
-                                   |--(nenhum útil e ainda pode reescrever)--> rewrite -> retrieve
-                                   \--(nenhum útil)--> abstain -> END
+START -> contextualize -> retrieve -> [rerank] -> grade --(há trechos úteis)--> generate --(resposta do LLM)--> validate -> remember -> END
+                                                    |                                \--(extrativo ou abstenção)--> remember
+                                                    |--(nenhum útil e ainda pode reescrever)--> rewrite -> retrieve
+                                                    \--(nenhum útil)--> abstain -> remember
 ```
 
+- **contextualize:** numa conversa com perguntas anteriores, o LLM (o de `RAG_GRADER_MODEL`, se
+  houver) reescreve a pergunta de continuação como pergunta completa, a partir das 3 últimas
+  trocas, e ela vira a pergunta da busca e da geração. Sem histórico (primeira pergunta ou fora de
+  uma conversa), passa direto, sem passo nem chamada ao LLM. Sem LLM, com
+  `RAG_CONTEXTUALIZE=false` ou com uma resposta que não serve como pergunta, a pergunta segue como
+  foi escrita, e o passo diz por quê.
 - **retrieve:** busca híbrida com `RAG_CANDIDATE_K` candidatos por ranker e corte final em `top_k`.
   Com o reranker ligado, devolve os `RAG_CANDIDATE_K` primeiros da fusão, sem cortar.
 - **rerank:** só existe com `RAG_RERANK=true`. Um cross-encoder dá uma nota a cada par (pergunta
@@ -67,6 +76,9 @@ START -> retrieve -> [rerank] -> grade --(há trechos úteis)--> generate --(res
   `34 layers 28.54 25.03`), a citação é corrigida para esse trecho. Nos demais casos, mostra as
   evidências (`fallback`). `validate_numbers` numa pergunta da API substitui `RAG_VALIDATE_NUMBERS`.
 - **abstain:** responde que não há evidência suficiente.
+- **remember:** acrescenta ao histórico (`messages`) a pergunta como foi digitada, com a versão
+  reescrita junto, e a resposta completa, para a tela redesenhar a conversa ao abri-la de novo.
+  Não registra passo. Fora de uma conversa, o estado é descartado no fim e nada fica guardado.
 
 Cada nó registra um `Step`. Em `POST /questions/stream` os passos chegam como eventos `step`, os
 tokens da geração como `token` e a resposta final como `answer`. Os tokens saem antes da validação
@@ -121,6 +133,9 @@ das citações: o cliente deve substituir o texto parcial pelo do evento `answer
     pergunta. Fica desligado por padrão, como o embedding semântico e o Docling, e vira o nó
     `rerank` quando ligado, para aparecer como passo na tela. Um LLM como reranker e um modelo
     treinado por nós foram descartados (ver [Reranker](#reranker-cross-encoder)).
+15. **Conversas no checkpointer do LangGraph:** o histórico é o próprio estado do grafo, guardado
+    por conversa num SQLite, e não uma tabela nossa. A pergunta de continuação é reescrita antes
+    da busca, ligada por padrão com LLM (ver [Memória da conversa](#memória-da-conversa)).
 
 ## Teste com artigo real
 
@@ -254,13 +269,16 @@ o ganho é otimista. A checagem não pega números copiados da linha errada do t
 pela API, como faria um front-end separado.
 
 ```text
-barra lateral: nova conversa, GET /config, GET /documents (contagem), POST /documents/sync (com
-               pasta) ou POST /documents/upload (sem pasta) | recolhidos: ajustes da resposta
-               (mostrar fontes, top-k, grade, validate), sobre o sistema
-chat:          POST /questions/stream -> step (st.status) -> token (st.write_stream) -> answer
+barra lateral: nova conversa, GET /conversations (lista), GET /conversations/{id} (abrir),
+               DELETE /conversations/{id}, GET /config, GET /documents (contagem),
+               POST /documents/sync (com pasta) ou POST /documents/upload (sem pasta) | recolhidos:
+               ajustes da resposta (mostrar fontes, top-k, grade, validate), sobre o sistema
+chat:          POST /questions/stream (com conversation_id) -> step (st.status) -> token
+               (st.write_stream) -> answer
 ```
 
-- **Barra lateral enxuta:** no topo, o título (`st.title`) e "Nova conversa"; embaixo, uma linha
+- **Barra lateral enxuta:** no topo, o título (`st.title`) e "Nova conversa", logo abaixo as
+  conversas guardadas; embaixo, uma linha
   com a contagem dos artigos indexados, e não a lista: com 100 ou mais artigos, a lista empurrava
   todo o resto para baixo. A contagem é de tudo o que está no índice (o que o chat usa), e não só
   da pasta, porque o índice pode ter uploads ou cópias sincronizadas de outra pasta; por isso o
@@ -272,6 +290,18 @@ chat:          POST /questions/stream -> step (st.status) -> token (st.write_str
   modelo, busca, reordenação, leitura de PDF, pasta e endereço da API em "Sobre o sistema", ambos
   recolhidos. A contagem é desenhada depois da ação (num `st.empty` reservado na linha), para já
   contar o resultado de uma sincronização ou upload na mesma execução.
+- **Conversas:** a primeira pergunta depois de "Nova conversa" cria o id (`uuid4().hex`) e vai
+  com `conversation_id`; as seguintes usam o mesmo id. A lista mostra as 20 mais recentes, uma
+  por linha: o título (a 1ª pergunta, cortada em 28 caracteres, inteira na dica com o nº de
+  perguntas e a hora da última) abre a conversa, e a lixeira ao lado a apaga. "Ver mais (N)"
+  traz mais 20. Nada é apagado sozinho. A explicação para o usuário fica no "?" do título
+  "Conversas": onde elas ficam (na API, sobrevivem a reiniciar), o limite da lista, como apagar e
+  se a memória está ligada. A tela vazia diz que dá para continuar a pergunta anterior, e "Sobre
+  o sistema" tem a linha "Memória". Abrir e apagar são callbacks dos botões (`on_click`), que
+  rodam antes do script, então o histórico desenhado em seguida já é o da conversa aberta.
+  Título e lixeira ficam em `st.columns([6, 1])`: num container horizontal, o título esticado
+  empurrava a lixeira para a linha de baixo. Como a lista é desenhada antes da pergunta, a
+  primeira pergunta de uma conversa nova termina com `st.rerun()` para listá-la.
 - **Pasta de artigos (espelho):** `RagService.sync_folder`, usado por `paper-rag ingest <pasta>`,
   pela API ao subir e por `POST /documents/sync` (pasta de `RAG_PAPERS_DIR`), lê os `.pdf`, `.txt`
   e `.md` da pasta e subpastas (sem os ocultos). A origem de cada documento é o caminho relativo à pasta, igual ao
@@ -549,6 +579,116 @@ saldo de +7 em 79 respostas que mudaram, porque o gerador de 1,5B continua erran
 coluna da tabela mesmo com o trecho certo em `[1]`. Com 26 perguntas de um artigo só, o saldo é
 indicativo, não conclusivo.
 
+## Memória da conversa
+
+Uma conversa é uma thread do checkpointer do LangGraph (`SqliteSaver`, pacote
+`langgraph-checkpoint-sqlite`), num SQLite em `.data/conversations.sqlite`
+(`RAG_CONVERSATIONS_DB`; vazio desliga, e a API responde 400 a quem mandar `conversation_id`).
+O id da conversa é o `thread_id`, escolhido pelo cliente (`^[A-Za-z0-9_-]{1,64}$`; a tela usa um
+UUID). A API tem `GET /conversations` (mais recentes primeiro, com o total), `GET
+/conversations/{id}` e `DELETE /conversations/{id}`, e `POST /questions` e `/questions/stream`
+aceitam `conversation_id`.
+
+**Decisões:**
+
+- **Checkpointer, não tabela própria:** o checkpointer já guarda o estado do grafo por thread,
+  inclusive `messages` (com o redutor `add_messages`), então o histórico não precisa de tabela.
+  O que ele não oferece (listar as threads e apagar os checkpoints antigos) são poucas consultas
+  SQL nas tabelas dele (`checkpoints`, `writes`), em `ConversationStore`: o `BaseCheckpointSaver`
+  não lista threads, e o `SqliteSaver.prune` não está implementado.
+- **Dois grafos compilados:** `graph`, sem checkpointer, atende CLI, avaliação e perguntas sem
+  `conversation_id`; o mesmo `builder` compilado com o checkpointer atende as conversas (e é
+  recompilado só quando `graph` é trocado, como fazem os testes). Fora de uma conversa nada é
+  gravado.
+- **Estado zerado a cada pergunta:** o checkpointer devolve o estado inteiro da pergunta anterior,
+  então a entrada de cada pergunta repõe todas as chaves da pergunta (trechos, rascunho, resposta,
+  status, citações, reescritas, chaves `grade_documents`/`validate_numbers`). `steps` tem redutor
+  (soma as listas) e é zerado com `Overwrite([])`; sem isso, os passos das perguntas anteriores
+  apareciam de novo. Só `messages` acumula.
+- **Um checkpoint por pergunta:** `durability="exit"` grava o estado só no fim da execução, e não
+  depois de cada nó. Depois de cada pergunta, `keep_latest` apaga os checkpoints anteriores da
+  conversa: o último já tem o histórico inteiro, e guardar todos faria o arquivo crescer com o
+  quadrado do número de perguntas. Nada no projeto volta no tempo para um checkpoint antigo.
+- **A resposta inteira no histórico:** a mensagem do assistente leva a resposta como a API a
+  manda (status, citações com o trecho, passos) e o rascunho do modelo, em `additional_kwargs`.
+  `GET /conversations/{id}` devolve cada pergunta como `POST /questions`, e a tela a redesenha com
+  o mesmo código. A mensagem do usuário leva a pergunta digitada e a reescrita: o histórico que vai
+  para o LLM usa a reescrita, para que uma cadeia ("e o top-1?", depois "e no CIFAR?") continue
+  presa ao assunto mesmo quando a primeira pergunta sai da janela de 3 trocas.
+- **Tipos do estado declarados:** o serializador do checkpointer avisa (e, em versões futuras,
+  recusa) tipos do projeto que não conhece; `Step` e `AnswerStatus` entram na lista
+  `allowed_msgpack_modules`.
+- **Banco aberto no primeiro uso:** um comando que nunca toca numa conversa não cria o arquivo. A
+  conexão usa `check_same_thread=False`, porque a API responde numa pool de threads; o lock do
+  `SqliteSaver` serializa o acesso.
+
+**Reescrita (`contextualize`):** o prompt tem uma regra (trocar "ele", "isso", "lá" pelo que
+indicam, completar continuações curtas, repetir a pergunta que já se sustenta, manter o idioma,
+não responder) e 5 exemplos em pares, em português e inglês, um deles de troca de assunto mantida
+como está. As respostas do histórico vão sem os `[n]` e cortadas em 300 caracteres. A resposta do
+modelo é aceita só como pergunta: primeira linha, sem rótulo nem aspas, até 300 caracteres, sem
+citação `[n]` (seria uma resposta, não uma pergunta) e diferente das perguntas anteriores (o 1,5B
+às vezes repetia a anterior). Na primeira versão do prompt, com menos exemplos e sem a regra dos
+pronomes, o 1,5B devolvia quase sempre a pergunta sem mudança e, em alguns casos, a traduziu ou
+repetiu a anterior.
+
+**Medição** (2026-12-02, `paper-rag evaluate-followups`, artigo do ResNet com Docling, hashing,
+reranker e top-4): 23 casos em `evaluation/followups_resnet.json`, cada um com a conversa
+anterior. São 17 continuações (pronomes, como "Quais camadas formam o bloco dele?", e elipses,
+como "E o weight decay?"; 3 em inglês) e 6 trocas de assunto, que já se sustentam e não podem ser
+estragadas. Cada pergunta é buscada de quatro formas: como foi digitada; colada à pergunta
+anterior, o que faria um sistema sem reescrita; reescrita pela mesma função do nó; e reescrita à
+mão, o teto. Conta-se o trecho-gabarito no top-4 depois do reranker; o MRR foi calculado do JSONL.
+
+| Consulta | Continuações (17) | Trocas de assunto (6) | MRR das continuações | Tempo da reescrita |
+|---|---|---|---|---|
+| Como foi digitada | 13 | 4 | 0,598 | — |
+| Colada à anterior | 11 | 3 | 0,510 | — |
+| Reescrita, `qwen2.5:1.5b-instruct`, 1º prompt | 12 | 4 | 0,549 | 0,31 s |
+| Reescrita, `qwen2.5:1.5b-instruct` | 13 | 4 | 0,490 | 0,36 s |
+| Reescrita, `qwen2.5:7b-instruct` | 13 | 4 | 0,505 | 1,63 s |
+| Reescrita à mão | 16 | 4 | 0,627 | — |
+
+- **Com um artigo só, o assunto já está implícito:** "E o weight decay?" acha o trecho sem dizer
+  "ResNet". Por isso a pergunta como foi digitada vai bem, e colar a anterior piora: as palavras
+  da outra pergunta puxam a busca para o trecho dela.
+- **A reescrita do modelo empata com a pergunta crua:** o 1,5B mudou 11 das 23 perguntas;
+  ganhou um caso ("Qual erro o ResNet de 110 camadas consegue nele?", que só acha o CIFAR-10 com o
+  nome) e perdeu outro ("What about the ensemble on the test set?" virou uma pergunta com "ResNet-152"
+  e "ImageNet", palavras que puxaram outros trechos). O 7B mudou 15, ganhou 2 e perdeu 2, e leva
+  4,5 vezes mais. O MRR menor vem do mesmo efeito: palavras de contexto que diluem a busca.
+- **A reescrita nunca estragou uma troca de assunto:** nas 6, com os dois modelos, o trecho ficou
+  na mesma posição da pergunta crua. As 2 que ficam fora do top-4 falham também reescritas à mão.
+  Colar a anterior acerta uma delas e perde outras duas.
+- **O teto é maior:** a reescrita à mão acha 16 de 17. A distância para 13 é o que um modelo ou
+  um prompt melhor poderia ganhar.
+
+**Decisão: ligada por padrão com LLM** (`RAG_CONTEXTUALIZE=true`; sem LLM a pergunta passa como
+foi escrita). Na busca com um artigo, empata e custa cerca de 0,4 s por continuação. Ela fica
+ligada porque o gerador também recebe a pergunta reescrita (sem ela, "ele" chega ao LLM sem
+referência), porque nunca estragou uma troca de assunto e porque, com vários artigos, o assunto
+deixa de estar implícito: "e o top-1?" não diz de qual modelo. A medição deve ser refeita quando o
+corpus tiver vários artigos (etapa 8); `RAG_CONTEXTUALIZE=false` desliga.
+
+**Teste real** (2026-12-02, `qwen2.5:1.5b-instruct`, Docling, reranker): na conversa sobre o
+CIFAR-10, "E quantas classes ele tem?" foi reescrita como "Quantas classes tem o CIFAR-10 usado no
+artigo?", e a resposta foi "O CIFAR-10 tem 10 classes. [1]", aceita pelo `validate`. Na conversa
+sobre o top-5 do ResNet-152, "E o do ensemble no conjunto de teste?" ficou como estava (o 1,5B a
+julgou completa), mas a busca achou o trecho e a resposta foi 3,57% com a citação corrigida. As
+duas conversas continuaram na lista depois de reiniciar a API e a tela, abri-las redesenhou as
+respostas, e a lixeira apagou uma delas (no banco, ficou 1 checkpoint para a outra).
+
+**Limitações:**
+
+- A medição tem um artigo e 23 casos: mostra que a reescrita não estraga, não que ela ajuda.
+- O 1,5B deixa muitas continuações como estão; a reescrita usa só as 3 últimas trocas.
+- As conversas não têm dono: sem autenticação, quem acessa a API vê e apaga todas.
+- Duas perguntas ao mesmo tempo na mesma conversa (duas abas) leem o mesmo checkpoint, e a
+  última a gravar apaga a pergunta da outra.
+- A lista abre o último checkpoint de cada conversa mostrada (20 por vez), com o histórico
+  inteiro. Com dezenas de perguntas por conversa é rápido; milhares pediriam uma tabela de índice.
+- A CLI não tem conversas: `paper-rag ask` continua respondendo uma pergunta sozinha.
+
 ## Comparação com a versão manual (`v0.1.0-manual`)
 
 Mesmos datasets, `top_k=3`:
@@ -574,3 +714,6 @@ medir qualidade em artigos reais.
 4. Ingestão fora da requisição: upload e sincronização da pasta como tarefa em segundo plano, com
    progresso na tela (hoje uma pasta com muitos PDFs novos segura a requisição, ou a subida da
    API, por minutos).
+5. Conversas: refazer `evaluate-followups` com vários artigos (etapa 8) para decidir de vez o
+   padrão da memória; conversas na CLI (`paper-rag ask --conversation`) e por usuário, se houver
+   autenticação.

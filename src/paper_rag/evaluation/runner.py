@@ -273,12 +273,18 @@ RETRIEVAL_NODES = ("retrieve", "rerank")
 
 
 def first_contexts(updates: Sequence[tuple[str, dict[str, Any]]]) -> list[Document]:
-    """Chunks of the first retrieval as the next node sees them (after rerank, when it runs)."""
+    """Chunks of the first retrieval as the next node sees them (after rerank, when it runs).
+
+    Nodes before it (`contextualize`) are skipped; the first node after it ends the retrieval.
+    """
     contexts: list[Document] = []
+    retrieving = False
     for node, update in updates:
-        if node not in RETRIEVAL_NODES:
+        if node in RETRIEVAL_NODES:
+            retrieving = True
+            contexts = update.get("contexts", contexts)
+        elif retrieving:
             break
-        contexts = update.get("contexts", contexts)
     return contexts
 
 
