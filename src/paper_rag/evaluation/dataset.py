@@ -1,5 +1,5 @@
 import json
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import cast
 
@@ -41,6 +41,7 @@ def load_generation_dataset(path: Path) -> GenerationDataset:
         raise ValueError("Generation dataset must contain documents")
     if not cases:
         raise ValueError("Generation dataset must contain cases")
+    check_evidence_sources(documents, (item for case in cases for item in case.evidence))
     duplicated = sorted({case.id for case in cases if [c.id for c in cases].count(case.id) > 1})
     if duplicated:
         raise ValueError(f"Duplicated case ids: {', '.join(duplicated)}")
@@ -107,7 +108,24 @@ def _parse_evidence(value: object) -> Evidence:
     page = item.get("page")
     if page is not None and (not isinstance(page, int) or isinstance(page, bool) or page < 1):
         raise ValueError("evidence page must be a positive integer")
-    return Evidence(text=_required_string(item, "text"), page=page)
+    source = item.get("source")
+    return Evidence(
+        text=_required_string(item, "text"),
+        page=page,
+        source=_as_string(source, "evidence source") if source is not None else None,
+    )
+
+
+def check_evidence_sources(
+    documents: Sequence[PaperDocument], evidence: Iterable[Evidence]
+) -> None:
+    """With several documents every quote must name one of them, so a page is not ambiguous."""
+    sources = {document.source for document in documents}
+    for item in evidence:
+        if item.source is None and len(sources) > 1:
+            raise ValueError(f"evidence needs a source with several documents: {item.text!r}")
+        if item.source is not None and item.source not in sources:
+            raise ValueError(f"evidence source is not a dataset document: {item.source!r}")
 
 
 def _parse_document(value: object) -> EvaluationDocument:

@@ -26,6 +26,7 @@ from paper_rag.evaluation.dataset import (
     _parse_evidence,
     _parse_paper_document,
     _required_string,
+    check_evidence_sources,
 )
 from paper_rag.evaluation.metrics import contains_evidence
 from paper_rag.evaluation.models import Evidence, PaperDocument
@@ -82,6 +83,7 @@ def load_followup_dataset(path: Path) -> FollowupDataset:
     cases = tuple(_parse_case(item) for item in _as_list(root.get("cases"), "cases"))
     if not documents or not cases:
         raise ValueError("Follow-up dataset must contain documents and cases")
+    check_evidence_sources(documents, (item for case in cases for item in case.evidence))
     ids = [case.id for case in cases]
     if len(set(ids)) != len(ids):
         raise ValueError("Follow-up dataset has duplicated case ids")
@@ -121,11 +123,7 @@ def _parse_case(value: object) -> FollowupCase:
 
 def gold_rank(contexts: Sequence[Document], evidence: Sequence[Evidence]) -> int | None:
     for rank, chunk in enumerate(contexts, start=1):
-        page = chunk.metadata.get("page")
-        if any(
-            contains_evidence(chunk.page_content, page if isinstance(page, int) else None, quote)
-            for quote in evidence
-        ):
+        if any(contains_evidence(chunk, quote) for quote in evidence):
             return rank
     return None
 

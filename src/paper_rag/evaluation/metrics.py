@@ -2,6 +2,8 @@ import re
 import unicodedata
 from collections.abc import Sequence
 
+from langchain_core.documents import Document
+
 from paper_rag.evaluation.models import Evidence, Verdict
 from paper_rag.models import AnswerStatus
 
@@ -54,10 +56,13 @@ def matched_fact_groups(text: str, facts: Sequence[Sequence[str]]) -> int:
     return sum(any(contains_fact(text, alternative) for alternative in group) for group in facts)
 
 
-def contains_evidence(chunk_text: str, chunk_page: int | None, evidence: Evidence) -> bool:
-    if evidence.page is not None and chunk_page != evidence.page:
+def contains_evidence(chunk: Document, evidence: Evidence) -> bool:
+    """Does the chunk hold the quote, on the quote's page and in the quote's document?"""
+    if evidence.source is not None and chunk.metadata.get("source") != evidence.source:
         return False
-    return squash(evidence.text) in squash(chunk_text)
+    if evidence.page is not None and chunk.metadata.get("page") != evidence.page:
+        return False
+    return squash(evidence.text) in squash(chunk.page_content)
 
 
 def verdict_for(status: AnswerStatus, facts_matched: int, facts_total: int) -> Verdict:

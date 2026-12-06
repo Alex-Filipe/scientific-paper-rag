@@ -192,9 +192,24 @@ RAG_EMBEDDING_BACKEND=semantic paper-rag ask "Qual é a contribuição?"
 paper-rag evaluate evaluation/retrieval_paraphrases.json --embedding semantic --retrieval-mode both
 ```
 
-Hashing é o backend padrão e serve de referência. `--embedding both` compara os embedders e
-`--retrieval-mode both` compara busca vetorial e híbrida. Cada backend tem sua própria coleção no
-Chroma (`.data/chroma`).
+Com o Ollama rodando, o backend `ollama` usa o **`bge-m3`** (1,2 GB), o melhor medido com 17
+artigos, sobretudo nas perguntas de continuação:
+
+```bash
+ollama pull bge-m3
+RAG_EMBEDDING_BACKEND=ollama paper-rag ingest data/artigos
+```
+
+Hashing é o backend padrão e serve de referência. `RAG_EMBEDDING_MODEL` vazio usa o modelo
+padrão de cada backend (MiniLM no `semantic`, `bge-m3` no `ollama`). `--embedding both` compara
+hashing e semantic, e `--retrieval-mode both` compara busca vetorial e híbrida. Cada backend tem
+sua própria coleção no Chroma (`.data/chroma`).
+
+A busca lê cada trecho precedido do artigo (título e nome do arquivo) e da seção
+(`RAG_CHUNK_HEADER`, ligado por padrão); o texto mostrado nas fontes e enviado ao LLM não muda.
+Com 17 artigos, isso levou o trecho certo ao top-4 em 18 de 21 perguntas de atribuição, contra 9
+sem o cabeçalho; com o `bge-m3`, a 19 (ver
+[Busca com 17 artigos](docs/architecture.md#busca-com-17-artigos)).
 
 ## Síntese com LLM (opcional)
 
@@ -253,33 +268,45 @@ O CI bloqueia regressões tanto na busca vetorial quanto na híbrida, usando per
 parafraseadas. A versão anterior, implementada sem frameworks, está na tag `v0.1.0-manual`.
 
 A avaliação da **geração** chama o LLM, por isso fica fora do CI. Ela compara o fluxo linear com
-o grafo corretivo em 26 perguntas sobre o artigo do ResNet (diretas, vagas, de tabela, em
-português e sem resposta). O PDF não é versionado: baixe
-[o artigo](https://openaccess.thecvf.com/content_cvpr_2016/papers/He_Deep_Residual_Learning_CVPR_2016_paper.pdf)
-e informe a pasta:
+o grafo corretivo em 124 perguntas sobre 17 artigos de temas próximos (ResNet, VGG, GoogLeNet,
+Inception-v3, AlexNet, DenseNet, EfficientNet, Transformer, BERT, RoBERTa, ALBERT, ViT, DeiT, Swin
+Transformer, MViT, Faster R-CNN e Mask R-CNN): diretas, vagas, de tabela, em português, sem
+resposta e de **atribuição**, que pedem um valor (weight decay, batch, erro no ImageNet) que outros
+artigos também informam. Cada citação esperada diz de qual artigo é. Os PDFs não são versionados:
+baixe os links de `evaluation/generation_papers.json` (conferidos por sha256) numa pasta e
+informe-a:
 
 ```bash
-RAG_GENERATION_BACKEND=ollama paper-rag evaluate-generation \
-  --papers-dir ~/Downloads --embedding both --runs 3
-paper-rag evaluate-generation --report .data/evaluation/generation-resnet-<data>.jsonl
+RAG_GENERATION_BACKEND=ollama RAG_PDF_PARSER=docling RAG_RERANK=true \
+  paper-rag evaluate-generation --papers-dir <pasta> --config linear --runs 1
+paper-rag evaluate-generation --report .data/evaluation/generation-papers-<data>.jsonl
 ```
 
 O relatório traz acertos, parciais, erradas com citação válida, abstenções corretas e falsas,
 `fallback`, falsos negativos do `grade`, chamadas ao LLM, tokens e latência por pergunta, além de
 uma comparação pareada com o fluxo linear. Os vereditos são lexicais (fatos esperados na
-resposta); confira as respostas no JSONL gerado.
+resposta); confira as respostas no JSONL gerado. Com o `qwen2.5:1.5b-instruct` e 17 artigos, o
+fluxo linear acerta 58 de 112 respondíveis com a busca antiga e 59 com `bge-m3` e cabeçalho
+(revisão manual): a busca nova leva o trecho certo ao top-4 em 93 casos (eram 76), mas o modelo
+pequeno não aproveita, e a atribuição fica em 6 a 7 de 21, por abstenção falsa ou número de outro
+trecho. O gargalo passou a ser o gerador. Detalhes em
+[Busca com 17 artigos](docs/architecture.md#busca-com-17-artigos).
 
 As perguntas de **continuação** ("e o top-1?") têm uma avaliação da busca própria, também fora
-do CI: 23 casos sobre o mesmo artigo (17 continuações e 6 trocas de assunto), cada um com a
-conversa anterior. O comando busca cada pergunta de quatro formas (como foi digitada, colada à
+do CI: 69 casos sobre os mesmos 17 artigos (53 continuações e 16 trocas de assunto), cada um
+com a conversa anterior. O comando busca cada pergunta de quatro formas (como foi digitada, colada à
 anterior, reescrita pelo nó `contextualize` e reescrita à mão) e conta em quantos casos o
 trecho-gabarito ficou no top-k:
 
 ```bash
 RAG_GENERATION_BACKEND=ollama RAG_PDF_PARSER=docling RAG_RERANK=true \
-  paper-rag evaluate-followups --papers-dir ~/Downloads
+  paper-rag evaluate-followups --papers-dir <pasta>
 ```
 
-Com um artigo só, a reescrita do `qwen2.5:1.5b-instruct` empata com a pergunta como foi digitada
-(13 de 17 continuações); a versão escrita à mão chega a 16. Os resultados e o porquê da memória
-ligada estão em [Memória da conversa](docs/architecture.md#memória-da-conversa).
+Com um artigo só, a reescrita do `qwen2.5:1.5b-instruct` empatava com a pergunta como foi
+digitada. Com sete, o assunto deixa de estar implícito e ela acha o trecho em 18 de 37
+continuações, contra 12 da pergunta digitada e 22 da versão escrita à mão; perde 1 de 12 trocas de
+assunto. Por isso a memória fica ligada. Os resultados estão em
+[Memória da conversa](docs/architecture.md#memória-da-conversa). Os números de sete artigos são da
+etapa 8; com 17, só a busca foi medida, sem a reescrita (ver
+[Busca com 17 artigos](docs/architecture.md#busca-com-17-artigos)).

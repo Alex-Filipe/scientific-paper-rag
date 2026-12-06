@@ -37,7 +37,9 @@ app = typer.Typer(help="Ingest and query scientific papers.", no_args_is_help=Tr
 class EvaluationEmbedding(StrEnum):
     HASHING = "hashing"
     SEMANTIC = "semantic"
+    OLLAMA = "ollama"
     BOTH = "both"
+    """Hashing and semantic."""
 
 
 class EvaluationRetrieval(StrEnum):
@@ -197,7 +199,7 @@ def evaluate_generation(
     dataset: Annotated[
         Path,
         typer.Argument(exists=True, dir_okay=False, readable=True),
-    ] = Path("evaluation/generation_resnet.json"),
+    ] = Path("evaluation/generation_papers.json"),
     papers_dir: Annotated[
         Path | None,
         typer.Option(help="Folder with the dataset PDFs (default: the dataset's folder)."),
@@ -330,7 +332,7 @@ def evaluate_followups(
     dataset: Annotated[
         Path,
         typer.Argument(exists=True, dir_okay=False, readable=True),
-    ] = Path("evaluation/followups_resnet.json"),
+    ] = Path("evaluation/followups_papers.json"),
     papers_dir: Annotated[
         Path | None,
         typer.Option(help="Folder with the dataset PDFs (default: the dataset's folder)."),

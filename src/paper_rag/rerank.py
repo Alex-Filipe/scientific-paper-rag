@@ -11,6 +11,8 @@ from typing import Any, Protocol
 
 from langchain_core.documents import Document
 
+from paper_rag.documents import search_text
+
 
 class Reranker(Protocol):
     model_name: str
@@ -48,11 +50,13 @@ class CrossEncoderReranker:
     def rerank(self, query: str, documents: Sequence[Document], top_k: int) -> list[Document]:
         """Reorder by score (ties keep the search order) and keep the best `top_k`.
 
-        `rank` becomes the position after reranking; the search position moves to `search_rank`.
+        The model reads each chunk's `search_text` (paper and section first, when indexed with a
+        header). `rank` becomes the position after reranking; the search position moves to
+        `search_rank`.
         """
         if top_k <= 0:
             raise ValueError("top_k must be positive")
-        scores = self.scores(query, [document.page_content for document in documents])
+        scores = self.scores(query, [search_text(document) for document in documents])
         order = sorted(range(len(documents)), key=lambda index: -scores[index])
         return [
             Document(

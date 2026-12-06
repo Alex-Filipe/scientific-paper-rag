@@ -319,7 +319,8 @@ def model_lines(config: ServiceConfig) -> list[str]:
         lines = [f"Geração: **{config.generation_backend}** · `{config.model}`"]
         if config.grader_model:
             lines.append(f"Avaliador (grade): `{config.grader_model}`")
-    lines.append(f"Busca: {config.retrieval_mode} · embeddings {config.embedding_backend}")
+    header = " · artigo e seção em cada trecho" if config.chunk_header else ""
+    lines.append(f"Busca: {config.retrieval_mode} · embeddings {config.embedding_backend}{header}")
     if config.rerank_model:
         lines.append(f"Reordenação: `{config.rerank_model}` ({config.candidate_k} candidatos)")
     references = "" if config.index_references else " · sem bibliografia no índice"

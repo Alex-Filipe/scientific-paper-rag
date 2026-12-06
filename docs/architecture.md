@@ -21,10 +21,10 @@ e `remember` só fazem algo numa conversa ([Memória da conversa](#memória-da-c
 
 | Módulo | Responsabilidade |
 |---|---|
-| `documents.py` | `PaperLoader` (PDF por página com `pypdf` ou Docling, TXT/MD), limpeza de ligaduras/hifenização e chunking por palavras, com a seção de cada trecho e a bibliografia fora |
+| `documents.py` | `PaperLoader` (PDF por página com `pypdf` ou Docling, TXT/MD), limpeza de ligaduras/hifenização e chunking por palavras, com a seção de cada trecho, a bibliografia fora e o cabeçalho de busca (`chunk_header`, `search_text`) |
 | `docling_parser.py` | Leitura com Docling (extra `docling`): itens em ordem de leitura → uma página por documento, com os inícios de seção, tabelas linha a linha e itens cortados na troca de página |
-| `embeddings.py` | `HashingEmbeddings` (baseline sem download) e `FastEmbedEmbeddings` (semântico, CPU) |
-| `vectorstore.py` | `ChunkIndex`: coleção Chroma persistente por espaço de embeddings |
+| `embeddings.py` | `HashingEmbeddings` (baseline sem download), `FastEmbedEmbeddings` (semântico, CPU) e `OllamaEmbeddings` (backend `ollama`, ex.: `bge-m3`) |
+| `vectorstore.py` | `ChunkIndex`: coleção Chroma persistente por espaço de embeddings; guarda e embute o trecho com o cabeçalho e devolve o texto limpo (`VectorRetriever`) |
 | `retrieval.py` | `BM25Retriever`, `RRFRetriever` e `HybridSearch` (BM25 + vetores via RRF) |
 | `rerank.py` | `CrossEncoderReranker`: reordena os candidatos da busca com um cross-encoder do FastEmbed (ONNX, extra `rerank`) |
 | `generation.py` | Prompts (inclusive o da reescrita com o histórico), fábrica de modelos de chat, validação de citações e modo extrativo |
@@ -136,6 +136,16 @@ das citações: o cliente deve substituir o texto parcial pelo do evento `answer
 15. **Conversas no checkpointer do LangGraph:** o histórico é o próprio estado do grafo, guardado
     por conversa num SQLite, e não uma tabela nossa. A pergunta de continuação é reescrita antes
     da busca, ligada por padrão com LLM (ver [Memória da conversa](#memória-da-conversa)).
+16. **Cabeçalho de busca em cada trecho, ligado por padrão:** a busca (embedding, BM25 e
+    reranker) lê o trecho precedido do artigo (título e, quando difere, o nome do arquivo) e da
+    seção; o texto mostrado e o enviado ao LLM não mudam. Com 17 artigos, sem ele a busca não
+    sabia de qual artigo era cada trecho; com ele, a atribuição na busca dobrou. Não custa tempo
+    nem dependência (ver [Busca com 17 artigos](#busca-com-17-artigos)). `RAG_CHUNK_HEADER=false`
+    desliga; mudar reindexa a pasta.
+17. **`bge-m3` opcional, hashing como padrão:** o embedding pelo Ollama (`RAG_EMBEDDING_BACKEND=ollama`)
+    é o melhor medido na busca, sobretudo nas continuações, mas baixa 1,2 GB e precisa do Ollama
+    ao indexar e ao buscar. Fica opcional, como o Docling e o reranker; testes e CI seguem com
+    hashing.
 
 ## Teste com artigo real
 
@@ -163,7 +173,9 @@ ResNet (He et al., CVPR 2016, 9 páginas em duas colunas), `qwen2.5:1.5b-instruc
 Pergunta: o grafo corretivo dá respostas melhores que o fluxo linear com o mesmo modelo?
 
 **Método.** `paper-rag evaluate-generation` com `evaluation/generation_resnet.json`: 26 perguntas
-sobre o ResNet (6 diretas, 4 vagas, 5 de tabela, 6 em português, 5 sem resposta no artigo). Cada
+sobre o ResNet (6 diretas, 4 vagas, 5 de tabela, 6 em português, 5 sem resposta no artigo); desde a
+etapa 8 esse arquivo deu lugar a `evaluation/generation_papers.json`, com sete artigos (ver
+[Com vários artigos](#com-vários-artigos)). Cada
 pergunta traz a resposta de referência, os fatos esperados (com variantes como `4,49`/`4.49`) e
 citações literais com página. Um trecho é **gabarito** quando contém uma dessas citações. O
 avaliador registra, por pergunta, o veredito (correta, parcial, errada, abstenção, `fallback`),
@@ -261,6 +273,134 @@ correção) fica com 1 correta a menos e 3 erradas a menos que sem validação, 
 corretas passam a citar o trecho certo. A regra foi escolhida olhando estes mesmos 11 casos, então
 o ganho é otimista. A checagem não pega números copiados da linha errada do trecho citado (o
 5,71% da Tabela 3 no lugar do 4,49%), nem respostas sem números.
+
+### Com vários artigos
+
+Com um artigo só, o assunto de toda pergunta está implícito: "qual o weight decay?" só tem uma
+resposta. O dataset `evaluation/generation_papers.json` (etapa 8, 2026-12-06) junta sete artigos de
+temas próximos: ResNet, VGG, GoogLeNet, Transformer, BERT, Swin Transformer e MViT. Erro no
+ImageNet, weight decay, batch size e camadas aparecem em vários deles, com valores diferentes.
+
+- **70 perguntas:** as 25 do ResNet, mais 41 respondíveis e 4 sem resposta sobre os outros seis.
+  Oito perguntas do ResNet que ficaram ambíguas passaram a citar o artigo ("…to train the ResNet
+  models on ImageNet?"), e a sem resposta sobre BLEU saiu, porque o Transformer responde (28,4).
+- **Categoria `attribution`** (8 perguntas): um valor que outros artigos também informam, com a
+  pergunta dizendo de qual artigo é (weight decay do VGG, do BERT e do Swin; taxa de aprendizado
+  do VGG e do GoogLeNet; batch do BERT; erro de uma rede só do VGG; label smoothing do Transformer).
+  As sem resposta novas também pedem atribuição: "o BLEU do BERT", "o VGG no Kinetics-400".
+- **Citação com documento:** cada evidência diz de qual PDF é (`source`), e o trecho só conta como
+  gabarito se tiver o mesmo texto, a mesma página e o mesmo documento. Com mais de um documento no
+  dataset, uma evidência sem `source` é recusada ao carregar. Os PDFs ficam fora do git; o dataset
+  traz o link e o sha256 de cada um. Todas as citações e todos os fatos foram conferidos no texto
+  que o Docling indexa.
+
+**Resultado** (fluxo linear, `qwen2.5:1.5b-instruct`, Docling, hashing, reranker, top-4, cache do
+Ollama limpo, uma rodada; `.data/evaluation/generation-papers-linear.jsonl`). Revisei as 70
+respostas e mudei 4 vereditos do juiz lexical: duas corretas viraram parciais (a "ideia
+principal" respondida com um número da tabela; a taxa de 0,01 do aquecimento do CIFAR como se
+fosse do ImageNet), uma errada virou parcial ("atalhos sem parâmetros", sem dizer identidade) e
+uma errada virou correta ("MViT does not rely on ImageNet pre-training").
+
+| | ResNet | Artigos novos | Total |
+|---|---|---|---|
+| Corretas / parciais | 12 / 3 de 21 | 22 / 0 de 41 | 34 / 3 de 62 |
+| Erradas com citação válida | 6 | 10 | 16 |
+| `fallback` / abstenção falsa | 0 / 0 | 7 / 2 | 7 / 2 |
+| Sem resposta: abstém ou `fallback` / inventa | 1 / 3 de 4 | 3 / 1 de 4 | 4 / 4 de 8 |
+| Trecho-gabarito no top-4 | 18 de 21 | 30 de 41 | 48 de 62 |
+| Citou um trecho-gabarito | 14 | 14 | 28 |
+
+Latência média de 3,4 s (máximo 4,9 s), uma chamada ao LLM por pergunta.
+
+- **ResNet:** pelo juiz lexical, os mesmos 14 acertos de um artigo só (etapa 5, Docling, hashing e
+  reranker). A busca perdeu dois trechos-gabarito para os outros artigos (20 → 18 no top-4).
+- **Atribuição é o ponto fraco:** 2 corretas de 8. O gerador pega o número de outro contexto do
+  mesmo artigo (o weight decay 0,01 do pré-treino do Swin no ImageNet-22K, a taxa de 10⁻³ do VGG
+  com S = 384) ou de outro artigo: respondeu o BLEU do BERT com o 28,4 do Transformer, deu ao
+  GoogLeNet o 7,9% que está na tabela do VGG e comparou o ResNet aos Vision Transformers com o
+  texto do MViT.
+- **`fallback`:** os 7 são de artigos novos, e em 5 deles o trecho-gabarito estava no top-4.
+  Não investiguei se o `validate` recusou números certos.
+- **Ressalvas:** uma rodada; perguntas escritas e vereditos revisados por mim (Claude), não pelo
+  Alex; só o embedding hashing; sem comparar com `grade`.
+
+### Busca com 17 artigos
+
+Na etapa 8b (2026-12-06) o corpus da avaliação foi de 7 para **17 artigos**, com mais dez de temas
+próximos aos atuais: AlexNet, Inception-v3, DenseNet, EfficientNet, ViT, DeiT, Faster R-CNN, Mask
+R-CNN, RoBERTa e ALBERT (PDFs do arXiv em versão fixa, ou do NeurIPS no caso do AlexNet, com
+link e sha256 nos datasets). Weight decay, batch, taxa de aprendizado, acurácia no ImageNet e
+GLUE agora aparecem em três a seis artigos cada. Os casos da etapa 8 ficaram como estavam:
+
+- `generation_papers.json`: 70 → **124 perguntas** (112 respondíveis e 12 sem resposta), sendo
+  **21 de atribuição** (eram 8): o weight decay do AlexNet, do DenseNet, do Mask R-CNN e do ViT;
+  o batch do AlexNet e do RoBERTa; a taxa do EfficientNet, do Faster R-CNN e do Inception-v3; o
+  GLUE do ALBERT; o mask AP do Mask R-CNN; o top-1 do DeiT; o tempo de treino do AlexNet. As sem
+  resposta novas também pedem atribuição ("o weight decay do ALBERT", que o artigo não informa).
+- `followups_papers.json`: 49 → **69 casos** (53 continuações, das quais 10 com "E no X?", e 16
+  trocas de assunto).
+
+**Só a busca** (trecho-gabarito no top-4; Docling, busca híbrida, reranker mmarco, top-4, uma
+rodada; script avulso que lê o Docling uma vez e indexa cada variante). Nas continuações, a
+pergunta como foi digitada, colada à anterior e reescrita à mão:
+
+| Variante | Geração (112) | Atribuição (21) | Continuações (53) | Trocas (16) |
+|---|---|---|---|---|
+| hashing, sem cabeçalho (configuração anterior) | 75 | 9 | 7 / 21 / 27 | 9 |
+| hashing + título | 80 | 13 | 8 / 24 / 27 | 9 |
+| hashing + título + seção | 83 | 13 | 8 / 23 / 26 | 9 |
+| hashing + nome do arquivo + seção | 90 | 18 | 7 / 26 / 29 | 10 |
+| hashing + só a seção | 79 | 11 | 7 / 20 / 26 | 9 |
+| MiniLM (`semantic`) + arquivo + seção | 94 | 18 | 14 / 29 / 36 | 11 |
+| `multilingual-e5-large` + arquivo + seção | 95 | 19 | 16 / 32 / 38 | 12 |
+| `bge-m3` + arquivo + seção | 96 | 20 | 18 / 30 / 40 | 12 |
+| `bge-m3`, sem cabeçalho | 81 | 13 | 15 / 21 / 35 | 11 |
+| **`bge-m3` + título + arquivo + seção** (formato implementado) | **93** | **19** | **18 / 30 / 40** | 11 |
+| idem, trechos de 350 palavras | 93 | 19 | 18 / 31 / 38 | 11 |
+| idem, trechos de 500 palavras | 87 | 13 | 19 / 32 / 35 | 13 |
+
+- **Os dez artigos novos derrubaram a busca dos casos antigos:** nas 37 continuações da etapa 8,
+  a pergunta digitada caiu de 12 para 7 acertos, a colada de 20 para 14, e a escrita à mão de 22
+  para 18.
+- **O cabeçalho é o maior ganho, e o nome do artigo é o que pesa:** só a seção quase não ajuda,
+  o título ajuda pouco e o nome do arquivo ajuda muito, porque as perguntas chamam o artigo pelo
+  nome curto ("ResNet", "BERT") e o título real muitas vezes não o traz ("Deep Residual Learning
+  for Image Recognition", "Attention Is All You Need"). Ressalva: os nossos PDFs têm o nome curto
+  no arquivo; com arquivos de nome qualquer o ganho deve ficar mais perto da linha do título.
+- **Embeddings:** `bge-m3` e `e5-large` empatam (1 a 2 casos é ruído) e ganham do hashing
+  sobretudo nas continuações (à mão 29 → 38–40). O `bge-m3` indexa em 93 s, contra 286 s do e5
+  (que no FastEmbed só existe na versão large, 2,24 GB, e pede os prefixos `query:`/`passage:`,
+  postos por nós). O MiniLM fica perto (94), mas perde 4 continuações.
+- **Trechos maiores não ajudaram:** 350 palavras empata; 500 piora (o mmarco lê só 512 tokens,
+  cerca de 380 palavras, e o trecho maior dilui o número procurado). Os trechos seguem com 220.
+
+**Geração com a busca nova** (fluxo linear, `qwen2.5:1.5b-instruct`, Docling, reranker, top-4,
+cache do Ollama limpo, uma rodada; `.data/evaluation/generation-17-base.jsonl` e
+`generation-17-bgem3-header.jsonl`). Revisei à mão as 26 respostas que mudaram de correta para
+não correta ou o contrário, e mudei um veredito (a taxa do ResNet que mistura o aquecimento do
+CIFAR passou de correta a parcial):
+
+| | hashing, sem cabeçalho | `bge-m3` + cabeçalho |
+|---|---|---|
+| Trecho-gabarito no top-4 (112) | 76 | 93 |
+| Corretas (112) | 58 | 59 |
+| Atribuição correta (21) | 7 | 6 |
+| Atribuição da etapa 8 correta (8) | 2 | 1 |
+| Gabarito no top-4, mas resposta não correta | 23 | 38 |
+| Sem resposta: abstém (12) | 4 | 3 |
+| Latência média | 3,9 s | 4,5 s |
+
+- **A busca deixou de ser o gargalo da atribuição; o gerador passou a ser.** O trecho certo chega
+  ao top-4 em 19 de 21 perguntas de atribuição (eram 10), mas o 1,5B responde que não encontrou
+  evidências em 6 delas (o weight decay do VGG e do AlexNet, o batch do AlexNet e do BERT) ou
+  pega o número de outro trecho (o batch de 256 do BERT para o RoBERTa, a taxa de 10⁻³ do VGG com
+  S = 384).
+- As respostas que mudaram se compensam (13 melhoram, 12 pioram): é ruído de uma rodada.
+- **Próximo passo natural:** o `qwen2.5:7b-instruct` como gerador (etapa 7), agora com a busca
+  entregando o trecho certo; e mostrar o cabeçalho também no prompt, onde hoje o trecho vai só
+  com o título do documento.
+- **Ressalvas:** perguntas escritas por mim (Claude) olhando os trechos; uma rodada; vereditos
+  revisados por mim; os nomes dos arquivos foram escolhidos por nós.
 
 ## Tela (Streamlit)
 
@@ -632,8 +772,9 @@ citação `[n]` (seria uma resposta, não uma pergunta) e diferente das pergunta
 pronomes, o 1,5B devolvia quase sempre a pergunta sem mudança e, em alguns casos, a traduziu ou
 repetiu a anterior.
 
-**Medição** (2026-12-02, `paper-rag evaluate-followups`, artigo do ResNet com Docling, hashing,
-reranker e top-4): 23 casos em `evaluation/followups_resnet.json`, cada um com a conversa
+**Medição com um artigo** (2026-12-02, `paper-rag evaluate-followups`, artigo do ResNet com Docling, hashing,
+reranker e top-4): 23 casos em `evaluation/followups_resnet.json` (hoje dentro de
+`evaluation/followups_papers.json`), cada um com a conversa
 anterior. São 17 continuações (pronomes, como "Quais camadas formam o bloco dele?", e elipses,
 como "E o weight decay?"; 3 em inglês) e 6 trocas de assunto, que já se sustentam e não podem ser
 estragadas. Cada pergunta é buscada de quatro formas: como foi digitada; colada à pergunta
@@ -663,12 +804,46 @@ mão, o teto. Conta-se o trecho-gabarito no top-4 depois do reranker; o MRR foi 
 - **O teto é maior:** a reescrita à mão acha 16 de 17. A distância para 13 é o que um modelo ou
   um prompt melhor poderia ganhar.
 
+**Medição com sete artigos** (2026-12-06, etapa 8, mesma configuração;
+`evaluation/followups_papers.json`, `.data/evaluation/followups-papers-1.5b.jsonl`). Os 23 casos
+do ResNet continuam, com o artigo nomeado no histórico e na versão à mão quando ficaram ambíguos
+("Qual mini-batch foi usado no treino do ResNet no ImageNet?"). Entraram 26 casos sobre os outros
+seis artigos: 16 continuações em que o artigo só aparece no histórico ("E o weight decay?" depois
+de uma pergunta sobre o Swin), 4 que mantêm o assunto e trocam de artigo ("E no BERT?", "What
+about BERT?") e 6 trocas de assunto entre artigos. Trecho-gabarito no top-4 (MRR entre parênteses):
+
+| Grupo | Casos | Digitada | Colada à anterior | Reescrita 1,5B | À mão |
+|---|---|---|---|---|---|
+| Continuações do ResNet | 17 | 7 (0,31) | 10 (0,40) | 9 (0,34) | 12 (0,46) |
+| Continuações dos artigos novos | 16 | 5 (0,27) | 10 (0,45) | 7 (0,39) | 8 (0,45) |
+| Outro artigo ("E no BERT?") | 4 | 0 | 0 | 2 (0,33) | 2 (0,33) |
+| Trocas de assunto | 12 | 8 | 4 | 7 | 8 |
+| **Total** | 49 | 20 | 24 | 25 | 30 |
+
+A reescrita levou 0,34 s por pergunta.
+
+- **Agora a reescrita ajuda:** nas 37 continuações ela acha o trecho em 18, contra 12 da pergunta
+  digitada, e chega a 18 dos 22 da versão à mão. Nas 4 que trocam de artigo, a digitada ("E no
+  BERT?") não acha nada; a reescrita acha 2, o mesmo que a versão à mão.
+- **Colar a anterior acerta mais continuações (20), mas estraga as trocas de assunto** (4 de 12).
+  A reescrita é a melhor no total (25 de 49).
+- **Perdeu uma troca de assunto por traduzir:** "What convolution filter size do the VGG networks
+  use?" virou "Qual tamanho de filtro de convolução usam os VGG networks?", apesar da regra de
+  manter o idioma, e o trecho caiu do top-4.
+- **Colar a anterior sem LLM quase empata:** nas continuações ela faz 20 e a reescrita 18; a
+  reescrita só vence no total porque não estraga as trocas de assunto. Uma regra sem LLM (colar só
+  quando a pergunta é curta ou tem pronome) não foi medida e pode empatar.
+- **A busca virou o gargalo:** mesmo escrita à mão, a pergunta não acha o trecho em 15 de 37
+  continuações; "Quantas camadas tem o GoogLeNet?" não traz o trecho que diz "22 layers deep".
+  As continuações do ResNet caíram de 16 para 12 na versão à mão com os outros seis artigos no
+  índice.
+
 **Decisão: ligada por padrão com LLM** (`RAG_CONTEXTUALIZE=true`; sem LLM a pergunta passa como
-foi escrita). Na busca com um artigo, empata e custa cerca de 0,4 s por continuação. Ela fica
-ligada porque o gerador também recebe a pergunta reescrita (sem ela, "ele" chega ao LLM sem
-referência), porque nunca estragou uma troca de assunto e porque, com vários artigos, o assunto
-deixa de estar implícito: "e o top-1?" não diz de qual modelo. A medição deve ser refeita quando o
-corpus tiver vários artigos (etapa 8); `RAG_CONTEXTUALIZE=false` desliga.
+foi escrita), confirmada pelo Alex em 2026-12-02 e de novo em 2026-12-06, depois da medição com
+sete artigos. Com um artigo ela empatava; com sete, ganha 6 de 37 continuações da pergunta
+digitada e perde 1 de 12 trocas de assunto, por cerca de 0,35 s por pergunta. O gerador também
+recebe a pergunta reescrita, então "ele" não chega ao LLM sem referência.
+`RAG_CONTEXTUALIZE=false` desliga.
 
 **Teste real** (2026-12-02, `qwen2.5:1.5b-instruct`, Docling, reranker): na conversa sobre o
 CIFAR-10, "E quantas classes ele tem?" foi reescrita como "Quantas classes tem o CIFAR-10 usado no
@@ -680,8 +855,9 @@ respostas, e a lixeira apagou uma delas (no banco, ficou 1 checkpoint para a out
 
 **Limitações:**
 
-- A medição tem um artigo e 23 casos: mostra que a reescrita não estraga, não que ela ajuda.
-- O 1,5B deixa muitas continuações como estão; a reescrita usa só as 3 últimas trocas.
+- A medição tem 49 casos escritos por mim (Claude), uma rodada e só o embedding hashing.
+- O 1,5B deixa muitas continuações como estão e às vezes traduz a pergunta; a reescrita usa só as
+  3 últimas trocas.
 - As conversas não têm dono: sem autenticação, quem acessa a API vê e apaga todas.
 - Duas perguntas ao mesmo tempo na mesma conversa (duas abas) leem o mesmo checkpoint, e a
   última a gravar apaga a pergunta da outra.
@@ -714,6 +890,8 @@ medir qualidade em artigos reais.
 4. Ingestão fora da requisição: upload e sincronização da pasta como tarefa em segundo plano, com
    progresso na tela (hoje uma pasta com muitos PDFs novos segura a requisição, ou a subida da
    API, por minutos).
-5. Conversas: refazer `evaluate-followups` com vários artigos (etapa 8) para decidir de vez o
-   padrão da memória; conversas na CLI (`paper-rag ask --conversation`) e por usuário, se houver
-   autenticação.
+5. Conversas: impedir que a reescrita traduza a pergunta; conversas na CLI
+   (`paper-rag ask --conversation`) e por usuário, se houver autenticação.
+6. Geração com vários artigos: com a busca nova o trecho certo chega ao top-4 em 19 de 21
+   perguntas de atribuição, mas o 1,5B acerta 6; medir o `qwen2.5:7b-instruct` como gerador e o
+   cabeçalho do trecho no prompt. Na busca, testar um filtro por artigo quando a pergunta o nomeia.
