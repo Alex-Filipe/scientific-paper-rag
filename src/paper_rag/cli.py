@@ -37,7 +37,9 @@ app = typer.Typer(help="Ingest and query scientific papers.", no_args_is_help=Tr
 class EvaluationEmbedding(StrEnum):
     HASHING = "hashing"
     SEMANTIC = "semantic"
+    OLLAMA = "ollama"
     BOTH = "both"
+    """Hashing and semantic."""
 
 
 class EvaluationRetrieval(StrEnum):

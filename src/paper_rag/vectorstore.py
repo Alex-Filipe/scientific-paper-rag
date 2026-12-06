@@ -5,8 +5,13 @@ from typing import Any
 
 from chromadb.config import Settings as ChromaSettings
 from langchain_chroma import Chroma
+from langchain_core.callbacks import CallbackManagerForRetrieverRun
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
+from langchain_core.retrievers import BaseRetriever
+from pydantic import ConfigDict
+
+from paper_rag.documents import search_text, strip_search_header
 
 
 def collection_name_for(embedding_space: str) -> str:
@@ -15,7 +20,11 @@ def collection_name_for(embedding_space: str) -> str:
 
 
 class ChunkIndex:
-    """Persistent Chroma collection holding the chunks of one embedding space."""
+    """Persistent Chroma collection holding the chunks of one embedding space.
+
+    Chunks with a `search_header` are stored (and embedded) as `search_text`, header line
+    first; every read gives back the chunk's own text.
+    """
 
     def __init__(self, directory: Path, embeddings: Embeddings, embedding_space: str) -> None:
         directory.mkdir(parents=True, exist_ok=True)
@@ -34,7 +43,11 @@ class ChunkIndex:
         self.store.delete(where={"document_id": document_id})
         if chunks:
             self.store.add_documents(
-                list(chunks), ids=[str(chunk.metadata["chunk_id"]) for chunk in chunks]
+                [
+                    Document(page_content=search_text(chunk), metadata=chunk.metadata, id=chunk.id)
+                    for chunk in chunks
+                ],
+                ids=[str(chunk.metadata["chunk_id"]) for chunk in chunks],
             )
 
     def delete_document(self, document_id: str) -> None:
@@ -43,7 +56,9 @@ class ChunkIndex:
     def all_chunks(self) -> list[Document]:
         stored = self.store.get(include=["documents", "metadatas"])
         return [
-            Document(page_content=text, metadata=dict(metadata or {}), id=chunk_id)
+            strip_search_header(
+                Document(page_content=text, metadata=dict(metadata or {}), id=chunk_id)
+            )
             for chunk_id, text, metadata in zip(
                 stored["ids"], stored["documents"], stored["metadatas"], strict=True
             )
@@ -56,3 +71,24 @@ class ChunkIndex:
 
     def count(self) -> int:
         return len(self.store.get(include=[])["ids"])
+
+    def as_retriever(self, k: int) -> BaseRetriever:
+        return VectorRetriever(index=self, k=k)
+
+
+class VectorRetriever(BaseRetriever):
+    """Nearest chunks by embedding (cosine), with their own text (no search header)."""
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    index: ChunkIndex
+    k: int = 20
+
+    def _get_relevant_documents(
+        self, query: str, *, run_manager: CallbackManagerForRetrieverRun
+    ) -> list[Document]:
+        del run_manager
+        return [
+            strip_search_header(document)
+            for document in self.index.store.similarity_search(query, k=self.k)
+        ]

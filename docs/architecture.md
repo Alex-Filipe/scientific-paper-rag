@@ -21,10 +21,10 @@ e `remember` só fazem algo numa conversa ([Memória da conversa](#memória-da-c
 
 | Módulo | Responsabilidade |
 |---|---|
-| `documents.py` | `PaperLoader` (PDF por página com `pypdf` ou Docling, TXT/MD), limpeza de ligaduras/hifenização e chunking por palavras, com a seção de cada trecho e a bibliografia fora |
+| `documents.py` | `PaperLoader` (PDF por página com `pypdf` ou Docling, TXT/MD), limpeza de ligaduras/hifenização e chunking por palavras, com a seção de cada trecho, a bibliografia fora e o cabeçalho de busca (`chunk_header`, `search_text`) |
 | `docling_parser.py` | Leitura com Docling (extra `docling`): itens em ordem de leitura → uma página por documento, com os inícios de seção, tabelas linha a linha e itens cortados na troca de página |
-| `embeddings.py` | `HashingEmbeddings` (baseline sem download) e `FastEmbedEmbeddings` (semântico, CPU) |
-| `vectorstore.py` | `ChunkIndex`: coleção Chroma persistente por espaço de embeddings |
+| `embeddings.py` | `HashingEmbeddings` (baseline sem download), `FastEmbedEmbeddings` (semântico, CPU) e `OllamaEmbeddings` (backend `ollama`, ex.: `bge-m3`) |
+| `vectorstore.py` | `ChunkIndex`: coleção Chroma persistente por espaço de embeddings; guarda e embute o trecho com o cabeçalho e devolve o texto limpo (`VectorRetriever`) |
 | `retrieval.py` | `BM25Retriever`, `RRFRetriever` e `HybridSearch` (BM25 + vetores via RRF) |
 | `rerank.py` | `CrossEncoderReranker`: reordena os candidatos da busca com um cross-encoder do FastEmbed (ONNX, extra `rerank`) |
 | `generation.py` | Prompts (inclusive o da reescrita com o histórico), fábrica de modelos de chat, validação de citações e modo extrativo |
@@ -136,6 +136,16 @@ das citações: o cliente deve substituir o texto parcial pelo do evento `answer
 15. **Conversas no checkpointer do LangGraph:** o histórico é o próprio estado do grafo, guardado
     por conversa num SQLite, e não uma tabela nossa. A pergunta de continuação é reescrita antes
     da busca, ligada por padrão com LLM (ver [Memória da conversa](#memória-da-conversa)).
+16. **Cabeçalho de busca em cada trecho, ligado por padrão:** a busca (embedding, BM25 e
+    reranker) lê o trecho precedido do artigo (título e, quando difere, o nome do arquivo) e da
+    seção; o texto mostrado e o enviado ao LLM não mudam. Com 17 artigos, sem ele a busca não
+    sabia de qual artigo era cada trecho; com ele, a atribuição na busca dobrou. Não custa tempo
+    nem dependência (ver [Busca com 17 artigos](#busca-com-17-artigos)). `RAG_CHUNK_HEADER=false`
+    desliga; mudar reindexa a pasta.
+17. **`bge-m3` opcional, hashing como padrão:** o embedding pelo Ollama (`RAG_EMBEDDING_BACKEND=ollama`)
+    é o melhor medido na busca, sobretudo nas continuações, mas baixa 1,2 GB e precisa do Ollama
+    ao indexar e ao buscar. Fica opcional, como o Docling e o reranker; testes e CI seguem com
+    hashing.
 
 ## Teste com artigo real
 
@@ -313,6 +323,84 @@ Latência média de 3,4 s (máximo 4,9 s), uma chamada ao LLM por pergunta.
   Não investiguei se o `validate` recusou números certos.
 - **Ressalvas:** uma rodada; perguntas escritas e vereditos revisados por mim (Claude), não pelo
   Alex; só o embedding hashing; sem comparar com `grade`.
+
+### Busca com 17 artigos
+
+Na etapa 8b (2026-12-06) o corpus da avaliação foi de 7 para **17 artigos**, com mais dez de temas
+próximos aos atuais: AlexNet, Inception-v3, DenseNet, EfficientNet, ViT, DeiT, Faster R-CNN, Mask
+R-CNN, RoBERTa e ALBERT (PDFs do arXiv em versão fixa, ou do NeurIPS no caso do AlexNet, com
+link e sha256 nos datasets). Weight decay, batch, taxa de aprendizado, acurácia no ImageNet e
+GLUE agora aparecem em três a seis artigos cada. Os casos da etapa 8 ficaram como estavam:
+
+- `generation_papers.json`: 70 → **124 perguntas** (112 respondíveis e 12 sem resposta), sendo
+  **21 de atribuição** (eram 8): o weight decay do AlexNet, do DenseNet, do Mask R-CNN e do ViT;
+  o batch do AlexNet e do RoBERTa; a taxa do EfficientNet, do Faster R-CNN e do Inception-v3; o
+  GLUE do ALBERT; o mask AP do Mask R-CNN; o top-1 do DeiT; o tempo de treino do AlexNet. As sem
+  resposta novas também pedem atribuição ("o weight decay do ALBERT", que o artigo não informa).
+- `followups_papers.json`: 49 → **69 casos** (53 continuações, das quais 10 com "E no X?", e 16
+  trocas de assunto).
+
+**Só a busca** (trecho-gabarito no top-4; Docling, busca híbrida, reranker mmarco, top-4, uma
+rodada; script avulso que lê o Docling uma vez e indexa cada variante). Nas continuações, a
+pergunta como foi digitada, colada à anterior e reescrita à mão:
+
+| Variante | Geração (112) | Atribuição (21) | Continuações (53) | Trocas (16) |
+|---|---|---|---|---|
+| hashing, sem cabeçalho (configuração anterior) | 75 | 9 | 7 / 21 / 27 | 9 |
+| hashing + título | 80 | 13 | 8 / 24 / 27 | 9 |
+| hashing + título + seção | 83 | 13 | 8 / 23 / 26 | 9 |
+| hashing + nome do arquivo + seção | 90 | 18 | 7 / 26 / 29 | 10 |
+| hashing + só a seção | 79 | 11 | 7 / 20 / 26 | 9 |
+| MiniLM (`semantic`) + arquivo + seção | 94 | 18 | 14 / 29 / 36 | 11 |
+| `multilingual-e5-large` + arquivo + seção | 95 | 19 | 16 / 32 / 38 | 12 |
+| `bge-m3` + arquivo + seção | 96 | 20 | 18 / 30 / 40 | 12 |
+| `bge-m3`, sem cabeçalho | 81 | 13 | 15 / 21 / 35 | 11 |
+| **`bge-m3` + título + arquivo + seção** (formato implementado) | **93** | **19** | **18 / 30 / 40** | 11 |
+| idem, trechos de 350 palavras | 93 | 19 | 18 / 31 / 38 | 11 |
+| idem, trechos de 500 palavras | 87 | 13 | 19 / 32 / 35 | 13 |
+
+- **Os dez artigos novos derrubaram a busca dos casos antigos:** nas 37 continuações da etapa 8,
+  a pergunta digitada caiu de 12 para 7 acertos, a colada de 20 para 14, e a escrita à mão de 22
+  para 18.
+- **O cabeçalho é o maior ganho, e o nome do artigo é o que pesa:** só a seção quase não ajuda,
+  o título ajuda pouco e o nome do arquivo ajuda muito, porque as perguntas chamam o artigo pelo
+  nome curto ("ResNet", "BERT") e o título real muitas vezes não o traz ("Deep Residual Learning
+  for Image Recognition", "Attention Is All You Need"). Ressalva: os nossos PDFs têm o nome curto
+  no arquivo; com arquivos de nome qualquer o ganho deve ficar mais perto da linha do título.
+- **Embeddings:** `bge-m3` e `e5-large` empatam (1 a 2 casos é ruído) e ganham do hashing
+  sobretudo nas continuações (à mão 29 → 38–40). O `bge-m3` indexa em 93 s, contra 286 s do e5
+  (que no FastEmbed só existe na versão large, 2,24 GB, e pede os prefixos `query:`/`passage:`,
+  postos por nós). O MiniLM fica perto (94), mas perde 4 continuações.
+- **Trechos maiores não ajudaram:** 350 palavras empata; 500 piora (o mmarco lê só 512 tokens,
+  cerca de 380 palavras, e o trecho maior dilui o número procurado). Os trechos seguem com 220.
+
+**Geração com a busca nova** (fluxo linear, `qwen2.5:1.5b-instruct`, Docling, reranker, top-4,
+cache do Ollama limpo, uma rodada; `.data/evaluation/generation-17-base.jsonl` e
+`generation-17-bgem3-header.jsonl`). Revisei à mão as 26 respostas que mudaram de correta para
+não correta ou o contrário, e mudei um veredito (a taxa do ResNet que mistura o aquecimento do
+CIFAR passou de correta a parcial):
+
+| | hashing, sem cabeçalho | `bge-m3` + cabeçalho |
+|---|---|---|
+| Trecho-gabarito no top-4 (112) | 76 | 93 |
+| Corretas (112) | 58 | 59 |
+| Atribuição correta (21) | 7 | 6 |
+| Atribuição da etapa 8 correta (8) | 2 | 1 |
+| Gabarito no top-4, mas resposta não correta | 23 | 38 |
+| Sem resposta: abstém (12) | 4 | 3 |
+| Latência média | 3,9 s | 4,5 s |
+
+- **A busca deixou de ser o gargalo da atribuição; o gerador passou a ser.** O trecho certo chega
+  ao top-4 em 19 de 21 perguntas de atribuição (eram 10), mas o 1,5B responde que não encontrou
+  evidências em 6 delas (o weight decay do VGG e do AlexNet, o batch do AlexNet e do BERT) ou
+  pega o número de outro trecho (o batch de 256 do BERT para o RoBERTa, a taxa de 10⁻³ do VGG com
+  S = 384).
+- As respostas que mudaram se compensam (13 melhoram, 12 pioram): é ruído de uma rodada.
+- **Próximo passo natural:** o `qwen2.5:7b-instruct` como gerador (etapa 7), agora com a busca
+  entregando o trecho certo; e mostrar o cabeçalho também no prompt, onde hoje o trecho vai só
+  com o título do documento.
+- **Ressalvas:** perguntas escritas por mim (Claude) olhando os trechos; uma rodada; vereditos
+  revisados por mim; os nomes dos arquivos foram escolhidos por nós.
 
 ## Tela (Streamlit)
 
@@ -804,6 +892,6 @@ medir qualidade em artigos reais.
    API, por minutos).
 5. Conversas: impedir que a reescrita traduza a pergunta; conversas na CLI
    (`paper-rag ask --conversation`) e por usuário, se houver autenticação.
-6. Busca com vários artigos: medir o embedding semantic e um filtro por artigo, já que com sete
-   artigos nem a pergunta escrita à mão acha o trecho em 15 de 37 continuações, e a geração erra
-   6 de 8 perguntas de atribuição.
+6. Geração com vários artigos: com a busca nova o trecho certo chega ao top-4 em 19 de 21
+   perguntas de atribuição, mas o 1,5B acerta 6; medir o `qwen2.5:7b-instruct` como gerador e o
+   cabeçalho do trecho no prompt. Na busca, testar um filtro por artigo quando a pergunta o nomeia.

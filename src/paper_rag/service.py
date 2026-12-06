@@ -189,6 +189,7 @@ class RagService:
             model=model,
             grader_model=(settings.grader_model.strip() or None) if model else None,
             embedding_backend=settings.embedding_backend,
+            chunk_header=settings.chunk_header,
             retrieval_mode=settings.retrieval_mode,
             top_k=self.default_top_k,
             grade_documents=settings.grade_documents,
@@ -348,6 +349,7 @@ class RagService:
             source=source,
             splitter=self.splitter,
             skip_references=not self.settings.index_references,
+            header=self.settings.chunk_header,
         )
         for chunk in chunks:
             chunk.metadata.update(extra or {})
@@ -367,7 +369,7 @@ class RagService:
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         return (
             f"{digest}:{settings.pdf_parser}:{settings.chunk_size}/{settings.chunk_overlap}"
-            f":references={settings.index_references}"
+            f":references={settings.index_references}:header={settings.chunk_header}"
         )
 
     def _initial_state(
@@ -418,6 +420,7 @@ def build_service(settings: Settings | None = None) -> RagService:
         backend=resolved.embedding_backend,
         model_name=resolved.embedding_model,
         cache_dir=resolved.model_cache_dir,
+        ollama_base_url=resolved.ollama_base_url,
     )
     index = ChunkIndex(resolved.chroma_dir, configured.embeddings, configured.embedding_space)
     search = HybridSearch(

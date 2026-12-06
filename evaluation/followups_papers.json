@@ -1,6 +1,6 @@
 {
   "name": "followups-papers",
-  "description": "Follow-up questions in conversations over seven papers with overlapping topics (the documents of generation_papers.json). Each case has the earlier exchange (question and a short reference answer), the follow-up as a user would type it, a hand-written standalone version (the ceiling) and the quotes the search must bring back in the top-k, each naming its document. 'followup' cases depend on the conversation: the paper is named only in the history, or the follow-up keeps the attribute and names another paper ('E no BERT?'). 'switch' cases change subject and stand alone, so rewriting them must not hurt. The ResNet cases come from followups_resnet.json (removed), with the paper named where seven papers made it ambiguous. The PDFs are not versioned; pass their folder with --papers-dir.",
+  "description": "Follow-up questions in conversations over seventeen papers with overlapping topics (the documents of generation_papers.json). Each case has the earlier exchange (question and a short reference answer), the follow-up as a user would type it, a hand-written standalone version (the ceiling) and the quotes the search must bring back in the top-k, each naming its document. 'followup' cases depend on the conversation: the paper is named only in the history, or the follow-up keeps the attribute and names another paper ('E no BERT?'). 'switch' cases change subject and stand alone, so rewriting them must not hurt. The stage 8 cases (seven papers) are kept unchanged; stage 8b added ten papers. The PDFs are not versioned; pass their folder with --papers-dir.",
   "documents": [
     {
       "title": "Deep Residual Learning for Image Recognition",
@@ -43,6 +43,66 @@
       "file": "Fan_Multiscale_Vision_Transformers_ICCV_2021_paper.pdf",
       "sha256": "23c4105dda1b59e614b4368c43bda84c9462d6629271142c8a8ea396c23d6d19",
       "url": "https://openaccess.thecvf.com/content/ICCV2021/papers/Fan_Multiscale_Vision_Transformers_ICCV_2021_paper.pdf"
+    },
+    {
+      "title": "ImageNet Classification with Deep Convolutional Neural Networks",
+      "file": "Krizhevsky_AlexNet_ImageNet_Classification_Deep_CNN_NIPS_2012.pdf",
+      "sha256": "90137160c57217953d5f61857e64ca58e85f06e1b13b4f475c918b1b582b9771",
+      "url": "https://papers.nips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf"
+    },
+    {
+      "title": "Rethinking the Inception Architecture for Computer Vision",
+      "file": "Szegedy_InceptionV3_Rethinking_Inception_Architecture_CVPR_2016.pdf",
+      "sha256": "80e30acdfa89bcb41a00c8b221cb9a1dc44256897e75af8762f171ec9dc77b85",
+      "url": "https://arxiv.org/pdf/1512.00567v3"
+    },
+    {
+      "title": "Densely Connected Convolutional Networks",
+      "file": "Huang_DenseNet_Densely_Connected_Convolutional_Networks_CVPR_2017.pdf",
+      "sha256": "b55aa1adbdf07f731daa84b94d23103d1eb22d1821a556b80212debee69b096d",
+      "url": "https://arxiv.org/pdf/1608.06993v5"
+    },
+    {
+      "title": "EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks",
+      "file": "Tan_EfficientNet_Rethinking_Model_Scaling_ICML_2019.pdf",
+      "sha256": "af6b1bd620f81bfaea81edf8227484588e1fcc2427d6b5020fa17454d7566c70",
+      "url": "https://arxiv.org/pdf/1905.11946v5"
+    },
+    {
+      "title": "An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale",
+      "file": "Dosovitskiy_ViT_An_Image_Is_Worth_16x16_Words_ICLR_2021.pdf",
+      "sha256": "8ce7b83971a14508ca711a27c875c9b6914c4f6767cf3150fb1ca6c07aa056d6",
+      "url": "https://arxiv.org/pdf/2010.11929v2"
+    },
+    {
+      "title": "Training data-efficient image transformers & distillation through attention",
+      "file": "Touvron_DeiT_Training_Data_Efficient_Image_Transformers_ICML_2021.pdf",
+      "sha256": "a0fbdd27c115594326fd75b3a0f569fb94cbf0b5c34c84fdc204d993064188bb",
+      "url": "https://arxiv.org/pdf/2012.12877v2"
+    },
+    {
+      "title": "Faster R-CNN: Towards Real-Time Object Detection with Region Proposal Networks",
+      "file": "Ren_Faster_RCNN_Towards_Real_Time_Object_Detection_NIPS_2015.pdf",
+      "sha256": "f2630182ccfabd6fc89ac20270b4daf15a0ca849298a7db1e5d124ca443051f1",
+      "url": "https://arxiv.org/pdf/1506.01497v3"
+    },
+    {
+      "title": "Mask R-CNN",
+      "file": "He_Mask_RCNN_ICCV_2017.pdf",
+      "sha256": "b595a882b763d55d933543131f32a2c4b6f41d0818d418ef46a2b66f946b67a8",
+      "url": "https://arxiv.org/pdf/1703.06870v3"
+    },
+    {
+      "title": "RoBERTa: A Robustly Optimized BERT Pretraining Approach",
+      "file": "Liu_RoBERTa_Robustly_Optimized_BERT_Pretraining_2019.pdf",
+      "sha256": "76a3872d244793563a5b000b818cbaf0ca8972ab1145d32be474c05b2a8f3070",
+      "url": "https://arxiv.org/pdf/1907.11692v1"
+    },
+    {
+      "title": "ALBERT: A Lite BERT for Self-supervised Learning of Language Representations",
+      "file": "Lan_ALBERT_Lite_BERT_Self_Supervised_Learning_ICLR_2020.pdf",
+      "sha256": "d631c30f3f41684862e854ad1cb379e9dbf9b1c1fa1510ab618f45b8dfc07e2c",
+      "url": "https://arxiv.org/pdf/1909.11942v6"
     }
   ],
   "cases": [
@@ -423,6 +483,174 @@
       ]
     },
     {
+      "id": "followup-alexnet-training-time",
+      "kind": "followup",
+      "history": [["Quantos parâmetros tem a rede do AlexNet?", "60 milhões [1]."]],
+      "question": "E quanto tempo levou o treino?",
+      "standalone": "Quanto tempo levou o treino do AlexNet?",
+      "evidence": [
+        {"source": "Krizhevsky_AlexNet_ImageNet_Classification_Deep_CNN_NIPS_2012.pdf", "page": 2, "text": "Our network takes between five and six days to train on two GTX 580 3GB GPUs"},
+        {"source": "Krizhevsky_AlexNet_ImageNet_Classification_Deep_CNN_NIPS_2012.pdf", "page": 7, "text": "which took five to six days on two NVIDIA GTX 580 3GB GPUs"}
+      ]
+    },
+    {
+      "id": "followup-inception-learning-rate",
+      "kind": "followup",
+      "history": [["Qual otimizador deu os melhores modelos do Inception-v3?", "RMSProp com decay 0,9 e ε = 1,0 [1]."]],
+      "question": "E a taxa de aprendizado?",
+      "standalone": "Qual taxa de aprendizado foi usada no treino do Inception-v3?",
+      "evidence": [
+        {"source": "Szegedy_InceptionV3_Rethinking_Inception_Architecture_CVPR_2016.pdf", "page": 7, "text": "We used a learning rate of 0.045, decayed every two epoch using an exponential rate of 0.94"}
+      ]
+    },
+    {
+      "id": "followup-densenet-dropout-en",
+      "kind": "followup",
+      "history": [["What weight decay does DenseNet use?", "10⁻⁴ with Nesterov momentum 0.9 [1]."]],
+      "question": "And the dropout rate?",
+      "standalone": "What dropout rate does DenseNet use?",
+      "evidence": [
+        {"source": "Huang_DenseNet_Densely_Connected_Convolutional_Networks_CVPR_2017.pdf", "page": 6, "text": "set the dropout rate to 0.2"}
+      ]
+    },
+    {
+      "id": "followup-efficientnet-cifar",
+      "kind": "followup",
+      "history": [["Qual acurácia top-1 o EfficientNet-B7 alcança no ImageNet?", "84,3% [1]."]],
+      "question": "E no CIFAR-100?",
+      "standalone": "Qual acurácia o EfficientNet alcança no CIFAR-100?",
+      "evidence": [
+        {"source": "Tan_EfficientNet_Rethinking_Model_Scaling_ICML_2019.pdf", "page": 1, "text": "CIFAR-100 (91.7%)"},
+        {"source": "Tan_EfficientNet_Rethinking_Model_Scaling_ICML_2019.pdf", "page": 7, "text": "EfficientNet-B7 91.7% 64M (8.7x)"}
+      ]
+    },
+    {
+      "id": "followup-vit-large-params-en",
+      "kind": "followup",
+      "history": [["How many layers does ViT-Base have?", "12 layers [1]."]],
+      "question": "And how many parameters does the Large variant have?",
+      "standalone": "How many parameters does ViT-Large have?",
+      "evidence": [
+        {"source": "Dosovitskiy_ViT_An_Image_Is_Worth_16x16_Words_ICLR_2021.pdf", "page": 5, "text": "ViT-Large 24 1024 4096 16 307M"}
+      ]
+    },
+    {
+      "id": "followup-deit-teacher",
+      "kind": "followup",
+      "history": [["Quanto tempo leva o pré-treino do DeiT-B?", "53 horas num nó com 8 GPUs [1]."]],
+      "question": "Qual professor é usado na destilação?",
+      "standalone": "Qual modelo professor o DeiT usa na destilação?",
+      "evidence": [
+        {"source": "Touvron_DeiT_Training_Data_Efficient_Image_Transformers_ICML_2021.pdf", "page": 9, "text": "the default teacher is a RegNetY-16GF [40] (84M parameters)"}
+      ]
+    },
+    {
+      "id": "followup-faster-rcnn-voc2012",
+      "kind": "followup",
+      "history": [["Qual mAP o Faster R-CNN obtém no PASCAL VOC 2007?", "73,2% [1]."]],
+      "question": "E no VOC 2012?",
+      "standalone": "Qual mAP o Faster R-CNN obtém no PASCAL VOC 2012?",
+      "evidence": [
+        {"source": "Ren_Faster_RCNN_Towards_Real_Time_Object_Detection_NIPS_2015.pdf", "page": 8, "text": "our method has an mAP of 70.4%"}
+      ]
+    },
+    {
+      "id": "followup-mask-rcnn-training-en",
+      "kind": "followup",
+      "history": [["What learning rate is used to train Mask R-CNN?", "0.02, divided by 10 at 120k iterations [1]."]],
+      "question": "How long does training on COCO take?",
+      "standalone": "How long does training Mask R-CNN on COCO take?",
+      "evidence": [
+        {"source": "He_Mask_RCNN_ICCV_2017.pdf", "page": 2, "text": "training on COCO takes one to two days on a single 8-GPU machine"}
+      ]
+    },
+    {
+      "id": "followup-roberta-steps",
+      "kind": "followup",
+      "history": [["Quantos GB de texto o RoBERTa usa no pré-treino?", "Mais de 160 GB [1]."]],
+      "question": "E por quantos passos ele é treinado?",
+      "standalone": "Por quantos passos o RoBERTa é pré-treinado?",
+      "evidence": [
+        {"source": "Liu_RoBERTa_Robustly_Optimized_BERT_Pretraining_2019.pdf", "page": 7, "text": "Specifically we consider RoBERTa trained for 500K steps"},
+        {"source": "Liu_RoBERTa_Robustly_Optimized_BERT_Pretraining_2019.pdf", "page": 13, "text": "Max Steps 500k"}
+      ]
+    },
+    {
+      "id": "followup-albert-sop",
+      "kind": "followup",
+      "history": [["Quantas vezes menos parâmetros o ALBERT-large tem que o BERT-large?", "Cerca de 18 vezes [1]."]],
+      "question": "E qual perda substitui o NSP?",
+      "standalone": "Qual perda o ALBERT usa no lugar do NSP?",
+      "evidence": [
+        {"source": "Lan_ALBERT_Lite_BERT_Self_Supervised_Learning_ICLR_2020.pdf", "page": 2, "text": "we also introduce a self-supervised loss for sentence-order prediction (SOP)"},
+        {"source": "Lan_ALBERT_Lite_BERT_Self_Supervised_Learning_ICLR_2020.pdf", "page": 5, "text": "for ALBERT, we use a sentence-order prediction (SOP) loss"}
+      ]
+    },
+    {
+      "id": "followup-other-paper-alexnet",
+      "kind": "followup",
+      "history": [["Qual weight decay foi usado no treino das redes VGG?", "5·10⁻⁴ [1]."]],
+      "question": "E no AlexNet?",
+      "standalone": "Qual weight decay foi usado no treino do AlexNet?",
+      "evidence": [
+        {"source": "Krizhevsky_AlexNet_ImageNet_Classification_Deep_CNN_NIPS_2012.pdf", "page": 6, "text": "with a batch size of 128 examples, momentum of 0.9, and weight decay of 0.0005"}
+      ]
+    },
+    {
+      "id": "followup-other-paper-roberta",
+      "kind": "followup",
+      "history": [["Qual batch size foi usado no pré-treino do BERT?", "256 sequências [1]."]],
+      "question": "E no RoBERTa?",
+      "standalone": "Qual batch size foi usado no pré-treino do RoBERTa?",
+      "evidence": [
+        {"source": "Liu_RoBERTa_Robustly_Optimized_BERT_Pretraining_2019.pdf", "page": 6, "text": "in later experiments we train with batches of 8K sequences"},
+        {"source": "Liu_RoBERTa_Robustly_Optimized_BERT_Pretraining_2019.pdf", "page": 13, "text": "Batch Size 8k"}
+      ]
+    },
+    {
+      "id": "followup-other-paper-deit-en",
+      "kind": "followup",
+      "history": [["What top-1 accuracy does Swin-L reach on ImageNet-1K?", "87.3% [1]."]],
+      "question": "What about DeiT?",
+      "standalone": "What top-1 accuracy does DeiT reach on ImageNet?",
+      "evidence": [
+        {"source": "Touvron_DeiT_Training_Data_Efficient_Image_Transformers_ICML_2021.pdf", "page": 1, "text": "achieves top-1 accuracy of 83.1% (single-crop) on ImageNet with no external data"}
+      ]
+    },
+    {
+      "id": "followup-other-paper-densenet",
+      "kind": "followup",
+      "history": [["Qual weight decay foi usado no treino do ResNet no ImageNet?", "0,0001 [1]."]],
+      "question": "E no DenseNet?",
+      "standalone": "Qual weight decay foi usado no treino do DenseNet?",
+      "evidence": [
+        {"source": "Huang_DenseNet_Densely_Connected_Convolutional_Networks_CVPR_2017.pdf", "page": 5, "text": "we use a weight decay of 10-4 and a Nesterov momentum [35] of 0.9"}
+      ]
+    },
+    {
+      "id": "followup-other-paper-albert-en",
+      "kind": "followup",
+      "history": [["What GLUE score does RoBERTa reach?", "88.5 [1]."]],
+      "question": "And ALBERT?",
+      "standalone": "What GLUE score does ALBERT reach?",
+      "evidence": [
+        {"source": "Lan_ALBERT_Lite_BERT_Self_Supervised_Learning_ICLR_2020.pdf", "page": 2, "text": "the GLUE benchmark to 89.4, and the F1 score of SQuAD 2.0 to 92.2"},
+        {"source": "Lan_ALBERT_Lite_BERT_Self_Supervised_Learning_ICLR_2020.pdf", "page": 10, "text": "achieving a GLUE score of 89.4, a SQuAD 2.0 test F1 score of 92.2"}
+      ]
+    },
+    {
+      "id": "followup-other-paper-mask-rcnn",
+      "kind": "followup",
+      "history": [["Qual mask AP o Swin Transformer alcança no COCO test-dev?", "51,1 [1]."]],
+      "question": "E o Mask R-CNN?",
+      "standalone": "Qual mask AP o Mask R-CNN alcança no COCO test-dev?",
+      "evidence": [
+        {"source": "He_Mask_RCNN_ICCV_2017.pdf", "page": 2, "text": "achieving a mask AP of 35.7"},
+        {"source": "He_Mask_RCNN_ICCV_2017.pdf", "page": 5, "text": "with 35.7 mask AP (Table 1)"},
+        {"source": "He_Mask_RCNN_ICCV_2017.pdf", "page": 5, "text": "Mask R-CNN ResNet-101-FPN 35.7 58.0 37.8"}
+      ]
+    },
+    {
       "id": "switch-cifar-size",
       "kind": "switch",
       "history": [["Qual mini-batch foi usado no treino do ResNet no ImageNet?", "Um mini-batch de 256 [1]."]],
@@ -542,6 +770,46 @@
       "standalone": "How many layers does the Transformer encoder have?",
       "evidence": [
         {"source": "Vaswani_Attention_Is_All_You_Need_NIPS_2017.pdf", "page": 3, "text": "The encoder is composed of a stack of N = 6 identical layers"}
+      ]
+    },
+    {
+      "id": "switch-faster-rcnn-anchors",
+      "kind": "switch",
+      "history": [["Qual erro top-5 o AlexNet obteve no ILSVRC-2012?", "15,3% [1]."]],
+      "question": "Quantas âncoras o Faster R-CNN usa em cada posição?",
+      "standalone": "Quantas âncoras o Faster R-CNN usa em cada posição?",
+      "evidence": [
+        {"source": "Ren_Faster_RCNN_Towards_Real_Time_Object_Detection_NIPS_2015.pdf", "page": 4, "text": "yielding k = 9 anchors at each sliding position"}
+      ]
+    },
+    {
+      "id": "switch-vit-accuracy-en",
+      "kind": "switch",
+      "history": [["How much text is RoBERTa pre-trained on?", "Over 160GB [1]."]],
+      "question": "What ImageNet accuracy does the best ViT model reach?",
+      "standalone": "What ImageNet accuracy does the best ViT model reach?",
+      "evidence": [
+        {"source": "Dosovitskiy_ViT_An_Image_Is_Worth_16x16_Words_ICLR_2021.pdf", "page": 2, "text": "the best model reaches the accuracy of 88.55% on ImageNet"}
+      ]
+    },
+    {
+      "id": "switch-albert-lamb",
+      "kind": "switch",
+      "history": [["Qual fator de compressão θ o DenseNet-C usa?", "0,5 [1]."]],
+      "question": "Qual otimizador e taxa de aprendizado o ALBERT usa?",
+      "standalone": "Qual otimizador e taxa de aprendizado o ALBERT usa?",
+      "evidence": [
+        {"source": "Lan_ALBERT_Lite_BERT_Self_Supervised_Learning_ICLR_2020.pdf", "page": 6, "text": "a batch size of 4096 and a LAMB optimizer with learning rate 0.00176"}
+      ]
+    },
+    {
+      "id": "switch-inception-depth-en",
+      "kind": "switch",
+      "history": [["What mask AP does Mask R-CNN reach on COCO test-dev?", "35.7 [1]."]],
+      "question": "How many layers deep is Inception-v3?",
+      "standalone": "How many layers deep is Inception-v3?",
+      "evidence": [
+        {"source": "Szegedy_InceptionV3_Rethinking_Inception_Architecture_CVPR_2016.pdf", "page": 6, "text": "Although our network is 42 layers deep"}
       ]
     }
   ]

@@ -72,12 +72,31 @@ class ConfiguredEmbeddings:
     embedding_space: str
 
 
-def create_embeddings(backend: str, model_name: str, cache_dir: Path) -> ConfiguredEmbeddings:
+DEFAULT_EMBEDDING_MODELS = {
+    "semantic": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+    "ollama": "bge-m3",
+}
+"""Model of each backend when `RAG_EMBEDDING_MODEL` is empty."""
+
+
+def create_embeddings(
+    backend: str,
+    model_name: str,
+    cache_dir: Path,
+    ollama_base_url: str = "http://localhost:11434",
+) -> ConfiguredEmbeddings:
+    model = model_name.strip() or DEFAULT_EMBEDDING_MODELS.get(backend, "")
     if backend == "hashing":
         return ConfiguredEmbeddings(HashingEmbeddings(), "hashing-v1")
     if backend == "semantic":
         return ConfiguredEmbeddings(
-            FastEmbedEmbeddings(model_name=model_name, cache_dir=cache_dir),
-            f"fastembed:{model_name}",
+            FastEmbedEmbeddings(model_name=model, cache_dir=cache_dir),
+            f"fastembed:{model}",
         )
-    raise ValueError("Embedding backend must be 'hashing' or 'semantic'")
+    if backend == "ollama":
+        from langchain_ollama import OllamaEmbeddings
+
+        return ConfiguredEmbeddings(
+            OllamaEmbeddings(model=model, base_url=ollama_base_url), f"ollama:{model}"
+        )
+    raise ValueError("Embedding backend must be 'hashing', 'semantic' or 'ollama'")

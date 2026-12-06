@@ -13,6 +13,7 @@ SUPPORTED_SUFFIXES = frozenset({".pdf", ".txt", ".md"})
 _LOWERCASE = "a-zà-öø-ÿ"
 HYPHENATED_LINE_BREAK = re.compile(rf"(?<=[{_LOWERCASE}])-[ \t]*\n[ \t]*(?=[{_LOWERCASE}])")
 REFERENCE_SECTIONS = ("references", "bibliography", "referências", "referencias")
+SEARCH_HEADER_KEY = "search_header"
 
 
 class PdfParser(StrEnum):
@@ -158,6 +159,38 @@ def chunk_sections(
     return labels
 
 
+def chunk_header(title: str, source: str, section: str = "") -> str:
+    """Name the paper (and section) a chunk comes from, for the search only.
+
+    Questions name a paper the way people call it ("ResNet", "BERT"); that name is often only
+    in the file name, not in the title ("Deep Residual Learning for Image Recognition"). The
+    file name is added when it differs from the title, so a folder sync (title = file name)
+    does not repeat it.
+    """
+    name = Path(source).stem.replace("_", " ").strip()
+    head = title.strip()
+    if name and name.casefold() != head.replace("_", " ").casefold():
+        head = f"{head} ({name})"
+    return f"{head} — {section.strip()}" if section.strip() else head
+
+
+def search_text(chunk: Document) -> str:
+    """What the search sees of a chunk: its header line (if any) followed by its text."""
+    header = chunk.metadata.get(SEARCH_HEADER_KEY)
+    return f"{header}\n{chunk.page_content}" if header else chunk.page_content
+
+
+def strip_search_header(stored: Document) -> Document:
+    """Back from the text stored for the search (`search_text`) to the chunk's own text."""
+    header = stored.metadata.get(SEARCH_HEADER_KEY)
+    prefix = f"{header}\n" if header else ""
+    if not prefix or not stored.page_content.startswith(prefix):
+        return stored
+    return Document(
+        page_content=stored.page_content[len(prefix) :], metadata=stored.metadata, id=stored.id
+    )
+
+
 def split_into_chunks(
     pages: Sequence[Document],
     *,
@@ -165,13 +198,16 @@ def split_into_chunks(
     source: str,
     splitter: RecursiveCharacterTextSplitter,
     skip_references: bool = False,
+    header: bool = False,
 ) -> list[Document]:
     """Split pages into chunks carrying only the metadata the RAG needs.
 
     Each page is split on its own, so a chunk never crosses a page. Pages that list their
     `sections` (docling parser) give each chunk the section covering most of it and, with
     `skip_references`, leave the bibliography out. `page_count` keeps the number of pages of
-    the document even when its last pages hold only references.
+    the document even when its last pages hold only references. With `header`, each chunk
+    keeps a `search_header` (paper and section, see `chunk_header`) that the embedding, BM25
+    and the reranker read before its text; the text itself stays as it is.
     """
     clean_title = title.strip()
     if not clean_title:
@@ -202,6 +238,8 @@ def split_into_chunks(
                 metadata["page_count"] = max(numbers) + 1
             if section:
                 metadata["section"] = section
+            if header:
+                metadata[SEARCH_HEADER_KEY] = chunk_header(clean_title, source, section)
             chunks.append(Document(page_content=text, metadata=metadata, id=chunk_id))
     if not chunks:
         raise ValueError("Document has no text outside the bibliography")

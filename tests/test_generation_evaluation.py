@@ -92,10 +92,10 @@ def test_datasets_load() -> None:
     papers = load_generation_dataset(PAPERS)
     categories = {case.category for case in papers.cases}
 
-    assert len(papers.cases) == 70
+    assert len(papers.cases) == 124
     assert categories == {"direct", "vague", "table", "portuguese", "attribution", "unanswerable"}
-    assert sum(not case.answerable for case in papers.cases) == 8
-    assert len(papers.documents) == 7
+    assert sum(not case.answerable for case in papers.cases) == 12
+    assert len(papers.documents) == 17
     assert papers.documents[0].file == "He_Deep_Residual_Learning_CVPR_2016_paper.pdf"
     assert len(load_generation_dataset(BASELINE).cases) == 6
 

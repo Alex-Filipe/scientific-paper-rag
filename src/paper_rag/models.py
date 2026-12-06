@@ -82,6 +82,8 @@ class ServiceConfig:
     """The API keeps conversations (`RAG_CONVERSATIONS_DB`) and accepts `conversation_id`."""
     contextualize: bool = False
     """Follow-up questions are rewritten with the conversation before the search (needs an LLM)."""
+    chunk_header: bool = False
+    """The search reads each chunk with its paper and section first (`RAG_CHUNK_HEADER`)."""
 
 
 @dataclass(frozen=True, slots=True)

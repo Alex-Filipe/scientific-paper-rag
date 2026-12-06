@@ -11,6 +11,7 @@ from langchain_core.retrievers import BaseRetriever
 from pydantic import ConfigDict, PrivateAttr
 from rank_bm25 import BM25Plus
 
+from paper_rag.documents import search_text
 from paper_rag.embeddings import TOKEN_PATTERN
 from paper_rag.vectorstore import ChunkIndex
 
@@ -37,7 +38,7 @@ def chunk_key(document: Document) -> str:
 
 
 class BM25Retriever(BaseRetriever):
-    """Lexical retriever over an in-memory BM25+ index.
+    """Lexical retriever over an in-memory BM25+ index of each chunk's `search_text`.
 
     Only chunks sharing at least one query term are returned, so unrelated chunks never
     enter the rank fusion. BM25+ keeps IDF positive even in tiny corpora.
@@ -51,7 +52,7 @@ class BM25Retriever(BaseRetriever):
     _token_sets: list[frozenset[str]] = PrivateAttr(default_factory=list)
 
     def model_post_init(self, context: Any, /) -> None:
-        tokenized = [lexical_tokens(document.page_content) for document in self.documents]
+        tokenized = [lexical_tokens(search_text(document)) for document in self.documents]
         self._token_sets = [frozenset(tokens) for tokens in tokenized]
         if any(tokenized):
             self._index = BM25Plus(tokenized)
@@ -138,7 +139,7 @@ class HybridSearch:
     def as_retriever(self, top_k: int) -> BaseRetriever:
         # Fusion only helps when each ranker contributes more candidates than the final cut.
         candidates = max(self.candidate_k, top_k)
-        vector_retriever = self.index.store.as_retriever(search_kwargs={"k": candidates})
+        vector_retriever = self.index.as_retriever(candidates)
         if self.mode is RetrievalMode.VECTOR:
             return RRFRetriever(retrievers=[vector_retriever], weights=[1.0], k=top_k)
         lexical_retriever = BM25Retriever(documents=self.index.all_chunks(), k=candidates)

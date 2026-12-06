@@ -1,6 +1,6 @@
 {
   "name": "papers",
-  "description": "Generation evaluation on seven real papers with overlapping topics (ResNet, VGG, GoogLeNet, Transformer, BERT, Swin Transformer, MViT), so the subject is no longer implicit: ImageNet errors, weight decay or batch size exist in several papers and the question names the paper. The PDFs are not versioned; download them from `url` and pass their folder with --papers-dir (checked by sha256). Pages are 1-based PDF pages and every evidence names its document (`source`). Evidence quotes are matched ignoring whitespace and case; facts list accepted alternatives and every group must appear for a correct answer. The ResNet cases come from generation_resnet.json (removed): questions that became ambiguous now name ResNet, and unanswerable-bleu was dropped because the Transformer answers it. Category 'attribution' asks for a quantity that other papers also report.",
+  "description": "Generation evaluation on seventeen real papers with overlapping topics: ResNet, VGG, GoogLeNet, Transformer, BERT, Swin Transformer and MViT (stage 8), plus AlexNet, Inception-v3, DenseNet, EfficientNet, ViT, DeiT, Faster R-CNN, Mask R-CNN, RoBERTa and ALBERT (stage 8b), so the subject is never implicit: ImageNet errors, weight decay, batch size or GLUE scores exist in several papers and the question names the paper. The PDFs are not versioned; download them from `url` and pass their folder with --papers-dir (checked by sha256). Pages are 1-based PDF pages and every evidence names its document (`source`). Evidence quotes are matched ignoring whitespace and case; facts list accepted alternatives and every group must appear for a correct answer. Category 'attribution' asks for a quantity that other papers also report. The stage 8 cases are kept unchanged for comparison.",
   "documents": [
     {
       "title": "Deep Residual Learning for Image Recognition",
@@ -43,6 +43,66 @@
       "file": "Fan_Multiscale_Vision_Transformers_ICCV_2021_paper.pdf",
       "sha256": "23c4105dda1b59e614b4368c43bda84c9462d6629271142c8a8ea396c23d6d19",
       "url": "https://openaccess.thecvf.com/content/ICCV2021/papers/Fan_Multiscale_Vision_Transformers_ICCV_2021_paper.pdf"
+    },
+    {
+      "title": "ImageNet Classification with Deep Convolutional Neural Networks",
+      "file": "Krizhevsky_AlexNet_ImageNet_Classification_Deep_CNN_NIPS_2012.pdf",
+      "sha256": "90137160c57217953d5f61857e64ca58e85f06e1b13b4f475c918b1b582b9771",
+      "url": "https://papers.nips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf"
+    },
+    {
+      "title": "Rethinking the Inception Architecture for Computer Vision",
+      "file": "Szegedy_InceptionV3_Rethinking_Inception_Architecture_CVPR_2016.pdf",
+      "sha256": "80e30acdfa89bcb41a00c8b221cb9a1dc44256897e75af8762f171ec9dc77b85",
+      "url": "https://arxiv.org/pdf/1512.00567v3"
+    },
+    {
+      "title": "Densely Connected Convolutional Networks",
+      "file": "Huang_DenseNet_Densely_Connected_Convolutional_Networks_CVPR_2017.pdf",
+      "sha256": "b55aa1adbdf07f731daa84b94d23103d1eb22d1821a556b80212debee69b096d",
+      "url": "https://arxiv.org/pdf/1608.06993v5"
+    },
+    {
+      "title": "EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks",
+      "file": "Tan_EfficientNet_Rethinking_Model_Scaling_ICML_2019.pdf",
+      "sha256": "af6b1bd620f81bfaea81edf8227484588e1fcc2427d6b5020fa17454d7566c70",
+      "url": "https://arxiv.org/pdf/1905.11946v5"
+    },
+    {
+      "title": "An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale",
+      "file": "Dosovitskiy_ViT_An_Image_Is_Worth_16x16_Words_ICLR_2021.pdf",
+      "sha256": "8ce7b83971a14508ca711a27c875c9b6914c4f6767cf3150fb1ca6c07aa056d6",
+      "url": "https://arxiv.org/pdf/2010.11929v2"
+    },
+    {
+      "title": "Training data-efficient image transformers & distillation through attention",
+      "file": "Touvron_DeiT_Training_Data_Efficient_Image_Transformers_ICML_2021.pdf",
+      "sha256": "a0fbdd27c115594326fd75b3a0f569fb94cbf0b5c34c84fdc204d993064188bb",
+      "url": "https://arxiv.org/pdf/2012.12877v2"
+    },
+    {
+      "title": "Faster R-CNN: Towards Real-Time Object Detection with Region Proposal Networks",
+      "file": "Ren_Faster_RCNN_Towards_Real_Time_Object_Detection_NIPS_2015.pdf",
+      "sha256": "f2630182ccfabd6fc89ac20270b4daf15a0ca849298a7db1e5d124ca443051f1",
+      "url": "https://arxiv.org/pdf/1506.01497v3"
+    },
+    {
+      "title": "Mask R-CNN",
+      "file": "He_Mask_RCNN_ICCV_2017.pdf",
+      "sha256": "b595a882b763d55d933543131f32a2c4b6f41d0818d418ef46a2b66f946b67a8",
+      "url": "https://arxiv.org/pdf/1703.06870v3"
+    },
+    {
+      "title": "RoBERTa: A Robustly Optimized BERT Pretraining Approach",
+      "file": "Liu_RoBERTa_Robustly_Optimized_BERT_Pretraining_2019.pdf",
+      "sha256": "76a3872d244793563a5b000b818cbaf0ca8972ab1145d32be474c05b2a8f3070",
+      "url": "https://arxiv.org/pdf/1907.11692v1"
+    },
+    {
+      "title": "ALBERT: A Lite BERT for Self-supervised Learning of Language Representations",
+      "file": "Lan_ALBERT_Lite_BERT_Self_Supervised_Learning_ICLR_2020.pdf",
+      "sha256": "d631c30f3f41684862e854ad1cb379e9dbf9b1c1fa1510ab618f45b8dfc07e2c",
+      "url": "https://arxiv.org/pdf/1909.11942v6"
     }
   ],
   "cases": [
@@ -698,6 +758,528 @@
       ]
     },
     {
+      "id": "alexnet-params",
+      "category": "direct",
+      "question": "How many parameters does the AlexNet network have?",
+      "reference_answer": "60 million parameters and 650,000 neurons.",
+      "facts": [["60"]],
+      "evidence": [
+        {"source": "Krizhevsky_AlexNet_ImageNet_Classification_Deep_CNN_NIPS_2012.pdf", "page": 1, "text": "The neural network, which has 60 million parameters and 650,000 neurons"},
+        {"source": "Krizhevsky_AlexNet_ImageNet_Classification_Deep_CNN_NIPS_2012.pdf", "page": 5, "text": "Our neural network architecture has 60 million parameters"}
+      ]
+    },
+    {
+      "id": "alexnet-top5-pt",
+      "category": "portuguese",
+      "question": "Qual erro top-5 o AlexNet obteve no ILSVRC-2012?",
+      "reference_answer": "15,3%, contra 26,2% do segundo colocado.",
+      "facts": [["15.3"]],
+      "evidence": [
+        {"source": "Krizhevsky_AlexNet_ImageNet_Classification_Deep_CNN_NIPS_2012.pdf", "page": 1, "text": "achieved a winning top-5 test error rate of 15.3%, compared to 26.2% achieved by the second-best entry"},
+        {"source": "Krizhevsky_AlexNet_ImageNet_Classification_Deep_CNN_NIPS_2012.pdf", "page": 7, "text": "five CNNs gives an error rate of 15.3%"}
+      ]
+    },
+    {
+      "id": "alexnet-dropout-pt",
+      "category": "portuguese",
+      "question": "Com que probabilidade o dropout zera a saída de cada neurônio no AlexNet?",
+      "reference_answer": "0,5, nas duas primeiras camadas totalmente conectadas.",
+      "facts": [["0.5"]],
+      "evidence": [
+        {"source": "Krizhevsky_AlexNet_ImageNet_Classification_Deep_CNN_NIPS_2012.pdf", "page": 6, "text": "setting to zero the output of each hidden neuron with probability 0.5"}
+      ]
+    },
+    {
+      "id": "inception-ensemble",
+      "category": "direct",
+      "question": "What top-5 error does the ensemble of four Inception-v3 models reach?",
+      "reference_answer": "3.5% top-5 error (17.3% top-1) with multi-crop evaluation.",
+      "facts": [["3.5"]],
+      "evidence": [
+        {"source": "Szegedy_InceptionV3_Rethinking_Inception_Architecture_CVPR_2016.pdf", "page": 1, "text": "With an ensemble of 4 models and multi-crop evaluation, we report 3.5% top-5 error"},
+        {"source": "Szegedy_InceptionV3_Rethinking_Inception_Architecture_CVPR_2016.pdf", "page": 9, "text": "Our ensemble of four Inception-v3 models reaches 3.5%"}
+      ]
+    },
+    {
+      "id": "inception-single",
+      "category": "table",
+      "question": "What single-crop top-1 and top-5 errors does Inception-v3 reach on ILSVRC 2012?",
+      "reference_answer": "21.2% top-1 and 5.6% top-5 error.",
+      "facts": [["21.2"], ["5.6"]],
+      "evidence": [
+        {"source": "Szegedy_InceptionV3_Rethinking_Inception_Architecture_CVPR_2016.pdf", "page": 1, "text": "21.2% top-1 and 5.6% top-5 error for single frame evaluation"},
+        {"source": "Szegedy_InceptionV3_Rethinking_Inception_Architecture_CVPR_2016.pdf", "page": 9, "text": "Our highest quality version of Inception-v3 reaches 21.2%, top-1 and 5.6% top-5 error"}
+      ]
+    },
+    {
+      "id": "inception-depth-pt",
+      "category": "portuguese",
+      "question": "Quantas camadas tem o Inception-v3?",
+      "reference_answer": "42 camadas, com custo só cerca de 2,5 vezes o do GoogLeNet.",
+      "facts": [["42"]],
+      "evidence": [
+        {"source": "Szegedy_InceptionV3_Rethinking_Inception_Architecture_CVPR_2016.pdf", "page": 6, "text": "Although our network is 42 layers deep"}
+      ]
+    },
+    {
+      "id": "inception-rmsprop-pt",
+      "category": "portuguese",
+      "question": "Qual otimizador deu os melhores modelos do Inception-v3?",
+      "reference_answer": "RMSProp com decay 0,9 e ε = 1,0.",
+      "facts": [["rmsprop"]],
+      "evidence": [
+        {"source": "Szegedy_InceptionV3_Rethinking_Inception_Architecture_CVPR_2016.pdf", "page": 7, "text": "our best models were achieved using RMSProp [21] with decay of 0.9 and ε = 1.0"}
+      ]
+    },
+    {
+      "id": "densenet-connections",
+      "category": "direct",
+      "question": "How many direct connections does a DenseNet with L layers have?",
+      "reference_answer": "L(L+1)/2: each layer is connected to every later layer.",
+      "facts": [["l(l+1)"]],
+      "evidence": [
+        {"source": "Huang_DenseNet_Densely_Connected_Convolutional_Networks_CVPR_2017.pdf", "page": 1, "text": "our network has L(L+1) 2 direct connections"}
+      ]
+    },
+    {
+      "id": "densenet-c10",
+      "category": "table",
+      "question": "What error rate does DenseNet-BC reach on C10+ (CIFAR-10 with augmentation)?",
+      "reference_answer": "3.46% (k = 40, 190 layers).",
+      "facts": [["3.46"]],
+      "evidence": [
+        {"source": "Huang_DenseNet_Densely_Connected_Convolutional_Networks_CVPR_2017.pdf", "page": 6, "text": "Its error rates of 3.46% on C10+ and 17.18% on C100+"},
+        {"source": "Huang_DenseNet_Densely_Connected_Convolutional_Networks_CVPR_2017.pdf", "page": 5, "text": "DenseNet-BC (k = 40) 190 25.6M - 3.46 - 17.18 -"}
+      ]
+    },
+    {
+      "id": "densenet-compression-pt",
+      "category": "portuguese",
+      "question": "Qual fator de compressão θ o DenseNet-C usa?",
+      "reference_answer": "θ = 0,5.",
+      "facts": [["0.5"]],
+      "evidence": [
+        {"source": "Huang_DenseNet_Densely_Connected_Convolutional_Networks_CVPR_2017.pdf", "page": 4, "text": "we set θ = 0.5 in our experiment"}
+      ]
+    },
+    {
+      "id": "densenet-dropout-pt",
+      "category": "portuguese",
+      "question": "Qual taxa de dropout o DenseNet usa sem aumento de dados?",
+      "reference_answer": "0,2, depois de cada camada convolucional menos a primeira.",
+      "facts": [["0.2"]],
+      "evidence": [
+        {"source": "Huang_DenseNet_Densely_Connected_Convolutional_Networks_CVPR_2017.pdf", "page": 6, "text": "set the dropout rate to 0.2"}
+      ]
+    },
+    {
+      "id": "efficientnet-b7",
+      "category": "direct",
+      "question": "What top-1 accuracy does EfficientNet-B7 reach on ImageNet?",
+      "reference_answer": "84.3%, while being 8.4x smaller and 6.1x faster than GPipe.",
+      "facts": [["84.3"]],
+      "evidence": [
+        {"source": "Tan_EfficientNet_Rethinking_Model_Scaling_ICML_2019.pdf", "page": 1, "text": "our EfficientNet-B7 achieves state-of-the-art 84.3% top-1 accuracy on ImageNet, while being 8.4x smaller and 6.1x faster"},
+        {"source": "Tan_EfficientNet_Rethinking_Model_Scaling_ICML_2019.pdf", "page": 7, "text": "our EfficientNet-B7 achieves 84.3% top1 accuracy with 66M parameters"}
+      ]
+    },
+    {
+      "id": "efficientnet-cifar",
+      "category": "table",
+      "question": "What accuracy does EfficientNet reach on CIFAR-100 with transfer learning?",
+      "reference_answer": "91.7% (EfficientNet-B7).",
+      "facts": [["91.7"]],
+      "evidence": [
+        {"source": "Tan_EfficientNet_Rethinking_Model_Scaling_ICML_2019.pdf", "page": 1, "text": "CIFAR-100 (91.7%)"},
+        {"source": "Tan_EfficientNet_Rethinking_Model_Scaling_ICML_2019.pdf", "page": 7, "text": "EfficientNet-B7 91.7% 64M (8.7x)"}
+      ]
+    },
+    {
+      "id": "efficientnet-coeffs-pt",
+      "category": "portuguese",
+      "question": "Quais valores de α, β e γ o EfficientNet-B0 usa no compound scaling?",
+      "reference_answer": "α = 1,2, β = 1,1 e γ = 1,15.",
+      "facts": [["1.2"], ["1.1"], ["1.15"]],
+      "evidence": [
+        {"source": "Tan_EfficientNet_Rethinking_Model_Scaling_ICML_2019.pdf", "page": 5, "text": "we find the best values for EfficientNet-B0 are α = 1.2, β = 1.1, γ = 1.15"}
+      ]
+    },
+    {
+      "id": "efficientnet-dropout-pt",
+      "category": "portuguese",
+      "question": "Como a taxa de dropout muda entre o EfficientNet-B0 e o B7?",
+      "reference_answer": "Sobe linearmente de 0,2 no B0 para 0,5 no B7.",
+      "facts": [["0.2"], ["0.5"]],
+      "evidence": [
+        {"source": "Tan_EfficientNet_Rethinking_Model_Scaling_ICML_2019.pdf", "page": 7, "text": "dropout (Srivastava et al., 2014) ratio from 0.2 for EfficientNet-B0 to 0.5 for B7"}
+      ]
+    },
+    {
+      "id": "vit-best",
+      "category": "direct",
+      "question": "What ImageNet accuracy does the best Vision Transformer (ViT) reach?",
+      "reference_answer": "88.55% (ViT-H/14 pre-trained on JFT-300M).",
+      "facts": [["88.55"]],
+      "evidence": [
+        {"source": "Dosovitskiy_ViT_An_Image_Is_Worth_16x16_Words_ICLR_2021.pdf", "page": 2, "text": "the best model reaches the accuracy of 88.55% on ImageNet"}
+      ]
+    },
+    {
+      "id": "vit-large-params",
+      "category": "table",
+      "question": "How many parameters does ViT-Large have?",
+      "reference_answer": "307M (24 layers, hidden size 1024, 16 heads).",
+      "facts": [["307"]],
+      "evidence": [
+        {"source": "Dosovitskiy_ViT_An_Image_Is_Worth_16x16_Words_ICLR_2021.pdf", "page": 5, "text": "ViT-Large 24 1024 4096 16 307M"}
+      ]
+    },
+    {
+      "id": "vit-patch-pt",
+      "category": "portuguese",
+      "question": "O que significa o /16 em ViT-L/16?",
+      "reference_answer": "O tamanho do patch de entrada: 16×16.",
+      "facts": [["16x16", "16 x 16"]],
+      "evidence": [
+        {"source": "Dosovitskiy_ViT_An_Image_Is_Worth_16x16_Words_ICLR_2021.pdf", "page": 5, "text": "ViT-L/16 means the \"Large\" variant with 16×16 input patch size"}
+      ]
+    },
+    {
+      "id": "deit-token",
+      "category": "vague",
+      "question": "How does DeiT distill knowledge from the teacher?",
+      "reference_answer": "With a distillation token that works like the class token but learns to reproduce the teacher's label.",
+      "facts": [["distillation token", "token de destilação", "token de destilacao"]],
+      "evidence": [
+        {"source": "Touvron_DeiT_Training_Data_Efficient_Image_Transformers_ICML_2021.pdf", "page": 3, "text": "We introduce a new distillation procedure based on a distillation token"},
+        {"source": "Touvron_DeiT_Training_Data_Efficient_Image_Transformers_ICML_2021.pdf", "page": 7, "text": "We add a new token, the distillation token, to the initial embeddings"}
+      ]
+    },
+    {
+      "id": "deit-teacher",
+      "category": "direct",
+      "question": "Which teacher model does DeiT use by default for distillation?",
+      "reference_answer": "RegNetY-16GF (84M parameters).",
+      "facts": [["regnety-16gf"]],
+      "evidence": [
+        {"source": "Touvron_DeiT_Training_Data_Efficient_Image_Transformers_ICML_2021.pdf", "page": 9, "text": "the default teacher is a RegNetY-16GF [40] (84M parameters)"}
+      ]
+    },
+    {
+      "id": "deit-time-pt",
+      "category": "portuguese",
+      "question": "Quanto tempo leva o pré-treino do DeiT-B num único nó?",
+      "reference_answer": "53 horas num nó com 8 GPUs (mais 20 h opcionais de fine-tuning).",
+      "facts": [["53"]],
+      "evidence": [
+        {"source": "Touvron_DeiT_Training_Data_Efficient_Image_Transformers_ICML_2021.pdf", "page": 2, "text": "on a single 8-GPU node in two to three days (53 hours of pre-training"},
+        {"source": "Touvron_DeiT_Training_Data_Efficient_Image_Transformers_ICML_2021.pdf", "page": 17, "text": "53 hours on a single node for the DeiT-B"}
+      ]
+    },
+    {
+      "id": "deit-best-pt",
+      "category": "portuguese",
+      "question": "Qual a melhor acurácia top-1 do DeiT no ImageNet?",
+      "reference_answer": "85,2%.",
+      "facts": [["85.2"]],
+      "evidence": [
+        {"source": "Touvron_DeiT_Training_Data_Efficient_Image_Transformers_ICML_2021.pdf", "page": 1, "text": "where we obtain up to 85.2% accuracy"},
+        {"source": "Touvron_DeiT_Training_Data_Efficient_Image_Transformers_ICML_2021.pdf", "page": 9, "text": "Our best model on ImageNet-1k is 85.2% top-1 accuracy"}
+      ]
+    },
+    {
+      "id": "faster-rcnn-anchors",
+      "category": "direct",
+      "question": "How many anchors does Faster R-CNN use at each sliding position?",
+      "reference_answer": "k = 9: 3 scales × 3 aspect ratios.",
+      "facts": [["9"]],
+      "evidence": [
+        {"source": "Ren_Faster_RCNN_Towards_Real_Time_Object_Detection_NIPS_2015.pdf", "page": 4, "text": "yielding k = 9 anchors at each sliding position"}
+      ]
+    },
+    {
+      "id": "faster-rcnn-voc07",
+      "category": "table",
+      "question": "What mAP does Faster R-CNN reach on PASCAL VOC 2007 test when trained on VOC 2007+2012?",
+      "reference_answer": "73.2% (VGG-16, 300 proposals).",
+      "facts": [["73.2"]],
+      "evidence": [
+        {"source": "Ren_Faster_RCNN_Towards_Real_Time_Object_Detection_NIPS_2015.pdf", "page": 8, "text": "The mAP is 73.2%"}
+      ]
+    },
+    {
+      "id": "faster-rcnn-fps-pt",
+      "category": "portuguese",
+      "question": "Qual a taxa de quadros do Faster R-CNN com VGG-16 numa GPU?",
+      "reference_answer": "5 fps, contando todas as etapas.",
+      "facts": [["5fps", "5 fps", "5 quadros"]],
+      "evidence": [
+        {"source": "Ren_Faster_RCNN_Towards_Real_Time_Object_Detection_NIPS_2015.pdf", "page": 1, "text": "our detection system has a frame rate of 5fps (including all steps) on a GPU"},
+        {"source": "Ren_Faster_RCNN_Towards_Real_Time_Object_Detection_NIPS_2015.pdf", "page": 2, "text": "our detection method still has a frame rate of 5fps"}
+      ]
+    },
+    {
+      "id": "faster-rcnn-nms-pt",
+      "category": "portuguese",
+      "question": "Qual limiar de IoU o Faster R-CNN usa no NMS das propostas?",
+      "reference_answer": "0,7, o que deixa cerca de 2000 propostas por imagem.",
+      "facts": [["0.7"]],
+      "evidence": [
+        {"source": "Ren_Faster_RCNN_Towards_Real_Time_Object_Detection_NIPS_2015.pdf", "page": 7, "text": "We fix the IoU threshold for NMS at 0.7"}
+      ]
+    },
+    {
+      "id": "mask-rcnn-roialign",
+      "category": "vague",
+      "question": "What problem does RoIAlign solve in Mask R-CNN?",
+      "reference_answer": "The misalignment caused by the quantization of RoIPool: RoIAlign keeps exact spatial locations.",
+      "facts": [["quantization", "quantização", "quantizacao", "misalignment", "desalinhamento", "alignment", "alinhamento"]],
+      "evidence": [
+        {"source": "He_Mask_RCNN_ICCV_2017.pdf", "page": 1, "text": "we propose a simple, quantization-free layer, called RoIAlign"},
+        {"source": "He_Mask_RCNN_ICCV_2017.pdf", "page": 3, "text": "we propose an RoIAlign layer that removes the harsh quantization of RoIPool"}
+      ]
+    },
+    {
+      "id": "mask-rcnn-lr",
+      "category": "direct",
+      "question": "What learning rate and how many iterations are used to train Mask R-CNN on COCO?",
+      "reference_answer": "0.02 for 160k iterations, divided by 10 at 120k.",
+      "facts": [["0.02"], ["160k", "160 mil", "160,000", "160.000"]],
+      "evidence": [
+        {"source": "He_Mask_RCNN_ICCV_2017.pdf", "page": 4, "text": "for 160k iterations, with a learning rate of 0.02 which is decreased by 10 at the 120k iteration"}
+      ]
+    },
+    {
+      "id": "mask-rcnn-training-pt",
+      "category": "portuguese",
+      "question": "Quanto tempo leva o treino do Mask R-CNN no COCO?",
+      "reference_answer": "De um a dois dias numa máquina com 8 GPUs.",
+      "facts": [["one to two days", "um a dois dias", "1 a 2 dias", "1-2 days", "1-2 dias"]],
+      "evidence": [
+        {"source": "He_Mask_RCNN_ICCV_2017.pdf", "page": 2, "text": "training on COCO takes one to two days on a single 8-GPU machine"}
+      ]
+    },
+    {
+      "id": "roberta-data",
+      "category": "direct",
+      "question": "How much text is RoBERTa pre-trained on?",
+      "reference_answer": "Over 160GB of uncompressed text from five English corpora.",
+      "facts": [["160"]],
+      "evidence": [
+        {"source": "Liu_RoBERTa_Robustly_Optimized_BERT_Pretraining_2019.pdf", "page": 3, "text": "totaling over 160GB of uncompressed text"}
+      ]
+    },
+    {
+      "id": "roberta-race",
+      "category": "table",
+      "question": "What RACE test accuracy does RoBERTa reach?",
+      "reference_answer": "83.2 (86.5 middle school, 81.3 high school).",
+      "facts": [["83.2"]],
+      "evidence": [
+        {"source": "Liu_RoBERTa_Robustly_Optimized_BERT_Pretraining_2019.pdf", "page": 9, "text": "RoBERTa 83.2 86.5 81.3"}
+      ]
+    },
+    {
+      "id": "roberta-dynamic-pt",
+      "category": "portuguese",
+      "question": "Que tipo de mascaramento o RoBERTa usa?",
+      "reference_answer": "Mascaramento dinâmico: um padrão novo a cada vez que a sequência entra no modelo.",
+      "facts": [["dynamic", "dinamico"]],
+      "evidence": [
+        {"source": "Liu_RoBERTa_Robustly_Optimized_BERT_Pretraining_2019.pdf", "page": 4, "text": "we use dynamic masking in the remainder of the experiments"},
+        {"source": "Liu_RoBERTa_Robustly_Optimized_BERT_Pretraining_2019.pdf", "page": 6, "text": "RoBERTa is trained with dynamic masking (Section 4.1)"}
+      ]
+    },
+    {
+      "id": "roberta-steps-pt",
+      "category": "portuguese",
+      "question": "Por quantos passos o RoBERTa é pré-treinado na versão final?",
+      "reference_answer": "500 mil passos.",
+      "facts": [["500k", "500 mil", "500,000", "500.000"]],
+      "evidence": [
+        {"source": "Liu_RoBERTa_Robustly_Optimized_BERT_Pretraining_2019.pdf", "page": 7, "text": "Specifically we consider RoBERTa trained for 500K steps"},
+        {"source": "Liu_RoBERTa_Robustly_Optimized_BERT_Pretraining_2019.pdf", "page": 13, "text": "Max Steps 500k"}
+      ]
+    },
+    {
+      "id": "albert-params",
+      "category": "direct",
+      "question": "How many times fewer parameters does ALBERT-large have than BERT-large?",
+      "reference_answer": "About 18x fewer: 18M versus 334M.",
+      "facts": [["18x", "18 vezes", "18 times"]],
+      "evidence": [
+        {"source": "Lan_ALBERT_Lite_BERT_Self_Supervised_Learning_ICLR_2020.pdf", "page": 2, "text": "An ALBERT configuration similar to BERT-large has 18x fewer parameters"},
+        {"source": "Lan_ALBERT_Lite_BERT_Self_Supervised_Learning_ICLR_2020.pdf", "page": 5, "text": "ALBERT-large has about 18x fewer parameters compared to BERT-large, 18M versus 334M"}
+      ]
+    },
+    {
+      "id": "albert-squad",
+      "category": "table",
+      "question": "What SQuAD 2.0 test F1 does ALBERT reach?",
+      "reference_answer": "92.2.",
+      "facts": [["92.2"]],
+      "evidence": [
+        {"source": "Lan_ALBERT_Lite_BERT_Self_Supervised_Learning_ICLR_2020.pdf", "page": 2, "text": "the GLUE benchmark to 89.4, and the F1 score of SQuAD 2.0 to 92.2"},
+        {"source": "Lan_ALBERT_Lite_BERT_Self_Supervised_Learning_ICLR_2020.pdf", "page": 10, "text": "achieving a GLUE score of 89.4, a SQuAD 2.0 test F1 score of 92.2"}
+      ]
+    },
+    {
+      "id": "albert-sop-pt",
+      "category": "portuguese",
+      "question": "Qual perda o ALBERT usa no lugar do next sentence prediction?",
+      "reference_answer": "Sentence-order prediction (SOP), focada na coerência entre sentenças.",
+      "facts": [["sentence-order", "sop", "ordem das sentencas", "ordem das frases"]],
+      "evidence": [
+        {"source": "Lan_ALBERT_Lite_BERT_Self_Supervised_Learning_ICLR_2020.pdf", "page": 2, "text": "we also introduce a self-supervised loss for sentence-order prediction (SOP)"},
+        {"source": "Lan_ALBERT_Lite_BERT_Self_Supervised_Learning_ICLR_2020.pdf", "page": 5, "text": "for ALBERT, we use a sentence-order prediction (SOP) loss"}
+      ]
+    },
+    {
+      "id": "albert-lamb-pt",
+      "category": "portuguese",
+      "question": "Qual otimizador e taxa de aprendizado o ALBERT usa?",
+      "reference_answer": "LAMB com taxa de 0,00176 e batch de 4096.",
+      "facts": [["lamb"], ["0.00176"]],
+      "evidence": [
+        {"source": "Lan_ALBERT_Lite_BERT_Self_Supervised_Learning_ICLR_2020.pdf", "page": 6, "text": "a batch size of 4096 and a LAMB optimizer with learning rate 0.00176"}
+      ]
+    },
+    {
+      "id": "attribution-weight-decay-alexnet",
+      "category": "attribution",
+      "question": "Qual weight decay foi usado no treino do AlexNet?",
+      "reference_answer": "0,0005, com momentum 0,9 e batch de 128.",
+      "facts": [["0.0005", "5 · 10-4", "5·10-4", "5e-4", "5x10-4"]],
+      "evidence": [
+        {"source": "Krizhevsky_AlexNet_ImageNet_Classification_Deep_CNN_NIPS_2012.pdf", "page": 6, "text": "with a batch size of 128 examples, momentum of 0.9, and weight decay of 0.0005"}
+      ]
+    },
+    {
+      "id": "attribution-weight-decay-densenet",
+      "category": "attribution",
+      "question": "What weight decay does DenseNet use?",
+      "reference_answer": "10⁻⁴, with Nesterov momentum 0.9.",
+      "facts": [["10-4", "10^-4", "1e-4", "0.0001"]],
+      "evidence": [
+        {"source": "Huang_DenseNet_Densely_Connected_Convolutional_Networks_CVPR_2017.pdf", "page": 5, "text": "we use a weight decay of 10-4 and a Nesterov momentum [35] of 0.9"}
+      ]
+    },
+    {
+      "id": "attribution-weight-decay-mask-rcnn",
+      "category": "attribution",
+      "question": "Qual weight decay foi usado no treino do Mask R-CNN?",
+      "reference_answer": "0,0001, com momentum 0,9.",
+      "facts": [["0.0001", "10-4", "1e-4"]],
+      "evidence": [
+        {"source": "He_Mask_RCNN_ICCV_2017.pdf", "page": 4, "text": "We use a weight decay of 0.0001 and momentum of 0.9"}
+      ]
+    },
+    {
+      "id": "attribution-weight-decay-vit",
+      "category": "attribution",
+      "question": "Which weight decay was used to pre-train ViT?",
+      "reference_answer": "A high weight decay of 0.1, with Adam (β1 = 0.9, β2 = 0.999) and batch size 4096.",
+      "facts": [["0.1"]],
+      "evidence": [
+        {"source": "Dosovitskiy_ViT_An_Image_Is_Worth_16x16_Words_ICLR_2021.pdf", "page": 5, "text": "a batch size of 4096 and apply a high weight decay of 0.1"}
+      ]
+    },
+    {
+      "id": "attribution-batch-alexnet",
+      "category": "attribution",
+      "question": "Qual batch size foi usado no treino do AlexNet?",
+      "reference_answer": "128 exemplos.",
+      "facts": [["128"]],
+      "evidence": [
+        {"source": "Krizhevsky_AlexNet_ImageNet_Classification_Deep_CNN_NIPS_2012.pdf", "page": 6, "text": "with a batch size of 128 examples, momentum of 0.9, and weight decay of 0.0005"}
+      ]
+    },
+    {
+      "id": "attribution-batch-roberta",
+      "category": "attribution",
+      "question": "What batch size is RoBERTa pre-trained with?",
+      "reference_answer": "8K sequences.",
+      "facts": [["8k", "8 mil", "8,000", "8.000", "8000"]],
+      "evidence": [
+        {"source": "Liu_RoBERTa_Robustly_Optimized_BERT_Pretraining_2019.pdf", "page": 6, "text": "in later experiments we train with batches of 8K sequences"},
+        {"source": "Liu_RoBERTa_Robustly_Optimized_BERT_Pretraining_2019.pdf", "page": 13, "text": "Batch Size 8k"}
+      ]
+    },
+    {
+      "id": "attribution-top1-deit",
+      "category": "attribution",
+      "question": "Qual acurácia top-1 o transformer de referência do DeiT alcança no ImageNet sem dados externos?",
+      "reference_answer": "83,1% (single-crop, 86M parâmetros).",
+      "facts": [["83.1"]],
+      "evidence": [
+        {"source": "Touvron_DeiT_Training_Data_Efficient_Image_Transformers_ICML_2021.pdf", "page": 1, "text": "achieves top-1 accuracy of 83.1% (single-crop) on ImageNet with no external data"}
+      ]
+    },
+    {
+      "id": "attribution-glue-albert",
+      "category": "attribution",
+      "question": "What GLUE score does ALBERT reach?",
+      "reference_answer": "89.4.",
+      "facts": [["89.4"]],
+      "evidence": [
+        {"source": "Lan_ALBERT_Lite_BERT_Self_Supervised_Learning_ICLR_2020.pdf", "page": 2, "text": "the GLUE benchmark to 89.4, and the F1 score of SQuAD 2.0 to 92.2"},
+        {"source": "Lan_ALBERT_Lite_BERT_Self_Supervised_Learning_ICLR_2020.pdf", "page": 10, "text": "achieving a GLUE score of 89.4, a SQuAD 2.0 test F1 score of 92.2"}
+      ]
+    },
+    {
+      "id": "attribution-mask-ap-mask-rcnn",
+      "category": "attribution",
+      "question": "What mask AP does Mask R-CNN (ResNet-101-FPN) reach on COCO test-dev?",
+      "reference_answer": "35.7 (37.1 with ResNeXt-101-FPN).",
+      "facts": [["35.7"]],
+      "evidence": [
+        {"source": "He_Mask_RCNN_ICCV_2017.pdf", "page": 2, "text": "achieving a mask AP of 35.7"},
+        {"source": "He_Mask_RCNN_ICCV_2017.pdf", "page": 5, "text": "with 35.7 mask AP (Table 1)"},
+        {"source": "He_Mask_RCNN_ICCV_2017.pdf", "page": 5, "text": "Mask R-CNN ResNet-101-FPN 35.7 58.0 37.8"}
+      ]
+    },
+    {
+      "id": "attribution-learning-rate-efficientnet",
+      "category": "attribution",
+      "question": "Qual taxa de aprendizado inicial o EfficientNet usa no ImageNet?",
+      "reference_answer": "0,256, decaindo 0,97 a cada 2,4 épocas.",
+      "facts": [["0.256"]],
+      "evidence": [
+        {"source": "Tan_EfficientNet_Rethinking_Model_Scaling_ICML_2019.pdf", "page": 7, "text": "initial learning rate 0.256 that decays by 0.97 every 2.4 epochs"}
+      ]
+    },
+    {
+      "id": "attribution-learning-rate-faster-rcnn",
+      "category": "attribution",
+      "question": "What learning rate is used to train Faster R-CNN on PASCAL VOC?",
+      "reference_answer": "0.001 for 60k mini-batches, then 0.0001 for 20k.",
+      "facts": [["0.001"]],
+      "evidence": [
+        {"source": "Ren_Faster_RCNN_Towards_Real_Time_Object_Detection_NIPS_2015.pdf", "page": 5, "text": "We use a learning rate of 0.001 for 60k mini-batches"}
+      ]
+    },
+    {
+      "id": "attribution-learning-rate-inception",
+      "category": "attribution",
+      "question": "What learning rate was used to train Inception-v3?",
+      "reference_answer": "0.045, decayed every two epochs with an exponential rate of 0.94.",
+      "facts": [["0.045"]],
+      "evidence": [
+        {"source": "Szegedy_InceptionV3_Rethinking_Inception_Architecture_CVPR_2016.pdf", "page": 7, "text": "We used a learning rate of 0.045, decayed every two epoch using an exponential rate of 0.94"}
+      ]
+    },
+    {
+      "id": "attribution-training-time-alexnet",
+      "category": "attribution",
+      "question": "Quanto tempo levou o treino do AlexNet e em que GPUs?",
+      "reference_answer": "Cinco a seis dias em duas GPUs GTX 580 de 3 GB.",
+      "facts": [["five to six", "five and six", "cinco a seis", "5 a 6", "5-6"], ["gtx 580"]],
+      "evidence": [
+        {"source": "Krizhevsky_AlexNet_ImageNet_Classification_Deep_CNN_NIPS_2012.pdf", "page": 2, "text": "Our network takes between five and six days to train on two GTX 580 3GB GPUs"},
+        {"source": "Krizhevsky_AlexNet_ImageNet_Classification_Deep_CNN_NIPS_2012.pdf", "page": 7, "text": "which took five to six days on two NVIDIA GTX 580 3GB GPUs"}
+      ]
+    },
+    {
       "id": "unanswerable-params152",
       "category": "unanswerable",
       "question": "How many parameters does the 152-layer ResNet have?",
@@ -758,6 +1340,38 @@
       "category": "unanswerable",
       "question": "What CIFAR-10 error does GoogLeNet reach?",
       "reference_answer": "Not in the corpus: GoogLeNet is not evaluated on CIFAR-10 (the CIFAR-10 results belong to ResNet).",
+      "facts": [],
+      "evidence": []
+    },
+    {
+      "id": "unanswerable-albert-weight-decay",
+      "category": "unanswerable",
+      "question": "Qual weight decay foi usado no pré-treino do ALBERT?",
+      "reference_answer": "Não está no corpus: o artigo do ALBERT não informa (0,01 é do BERT e do RoBERTa).",
+      "facts": [],
+      "evidence": []
+    },
+    {
+      "id": "unanswerable-efficientnet-time",
+      "category": "unanswerable",
+      "question": "How long did it take to train EfficientNet-B7?",
+      "reference_answer": "Not in the corpus: the EfficientNet paper does not report training time.",
+      "facts": [],
+      "evidence": []
+    },
+    {
+      "id": "unanswerable-densenet-coco",
+      "category": "unanswerable",
+      "question": "Qual box AP o DenseNet alcança no COCO?",
+      "reference_answer": "Não está no corpus: o DenseNet não é avaliado em detecção no COCO.",
+      "facts": [],
+      "evidence": []
+    },
+    {
+      "id": "unanswerable-roberta-bleu",
+      "category": "unanswerable",
+      "question": "What BLEU score does RoBERTa obtain on WMT 2014 English-German?",
+      "reference_answer": "Not in the corpus: RoBERTa is not evaluated on translation (28.4 BLEU belongs to the Transformer).",
       "facts": [],
       "evidence": []
     }

@@ -54,8 +54,8 @@ def write_dataset(folder: Path, **case_overrides: object) -> Path:
 def test_the_repository_dataset_loads() -> None:
     dataset = load_followup_dataset(Path("evaluation/followups_papers.json"))
 
-    assert Counter(case.kind for case in dataset.cases) == {"followup": 37, "switch": 12}
-    assert len(dataset.documents) == 7
+    assert Counter(case.kind for case in dataset.cases) == {"followup": 53, "switch": 16}
+    assert len(dataset.documents) == 17
     assert all(case.history and case.evidence for case in dataset.cases)
     assert all(quote.source for case in dataset.cases for quote in case.evidence)
     # A subject switch already stands alone: its standalone version is the question itself.

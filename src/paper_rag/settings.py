@@ -26,7 +26,9 @@ class Settings:
     top_k: int = 4
     candidate_k: int = 20
     embedding_backend: str = "hashing"
-    embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    embedding_model: str = ""
+    """Empty: the backend's default (`semantic`: paraphrase-multilingual-MiniLM-L12-v2;
+    `ollama`: bge-m3). Hashing has no model."""
     model_cache_dir: Path = Path(".data/models")
     retrieval_mode: str = "hybrid"
     generation_backend: str = "extractive"
@@ -42,6 +44,9 @@ class Settings:
     validate_numbers: bool = True
     pdf_parser: str = "pypdf"
     """`pypdf` (text layer) or `docling` (layout and table models, optional extra)."""
+    chunk_header: bool = True
+    """Put the paper (title and file name) and section before each chunk's text for the search
+    (embedding, BM25, reranker); the text shown and sent to the LLM is unchanged."""
     index_references: bool = False
     """Keep the bibliography in the index; only parsers with sections (docling) can drop it."""
     rerank: bool = False
@@ -78,6 +83,7 @@ class Settings:
             grader_model=os.getenv("RAG_GRADER_MODEL", defaults.grader_model),
             validate_numbers=_env_bool("RAG_VALIDATE_NUMBERS", defaults.validate_numbers),
             pdf_parser=os.getenv("RAG_PDF_PARSER", defaults.pdf_parser),
+            chunk_header=_env_bool("RAG_CHUNK_HEADER", defaults.chunk_header),
             index_references=_env_bool("RAG_INDEX_REFERENCES", defaults.index_references),
             rerank=_env_bool("RAG_RERANK", defaults.rerank),
             rerank_model=os.getenv("RAG_RERANK_MODEL", defaults.rerank_model),
