@@ -1,0 +1,548 @@
+{
+  "name": "followups-papers",
+  "description": "Follow-up questions in conversations over seven papers with overlapping topics (the documents of generation_papers.json). Each case has the earlier exchange (question and a short reference answer), the follow-up as a user would type it, a hand-written standalone version (the ceiling) and the quotes the search must bring back in the top-k, each naming its document. 'followup' cases depend on the conversation: the paper is named only in the history, or the follow-up keeps the attribute and names another paper ('E no BERT?'). 'switch' cases change subject and stand alone, so rewriting them must not hurt. The ResNet cases come from followups_resnet.json (removed), with the paper named where seven papers made it ambiguous. The PDFs are not versioned; pass their folder with --papers-dir.",
+  "documents": [
+    {
+      "title": "Deep Residual Learning for Image Recognition",
+      "file": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf",
+      "sha256": "51b5de45eb0b558b19c3affe49503cff50cb170a32de602983d6e2ec286942a7",
+      "url": "https://openaccess.thecvf.com/content_cvpr_2016/papers/He_Deep_Residual_Learning_CVPR_2016_paper.pdf"
+    },
+    {
+      "title": "Very Deep Convolutional Networks for Large-Scale Image Recognition",
+      "file": "Simonyan_VGG_Very_Deep_Convolutional_Networks_ICLR_2015.pdf",
+      "sha256": "83728f9efc21081792902b4c17a4657022d1e4a92ec81655c2427f4ef0755e50",
+      "url": "https://arxiv.org/pdf/1409.1556v6"
+    },
+    {
+      "title": "Going Deeper with Convolutions",
+      "file": "Szegedy_GoogLeNet_Going_Deeper_with_Convolutions_CVPR_2015.pdf",
+      "sha256": "ba83bd105ffa669ccb2aa240d3176b8cb1c98355257ddee8e64aa486d5ade92a",
+      "url": "https://arxiv.org/pdf/1409.4842v1"
+    },
+    {
+      "title": "Attention Is All You Need",
+      "file": "Vaswani_Attention_Is_All_You_Need_NIPS_2017.pdf",
+      "sha256": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697",
+      "url": "https://arxiv.org/pdf/1706.03762v7"
+    },
+    {
+      "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+      "file": "Devlin_BERT_Pretraining_Deep_Bidirectional_Transformers_NAACL_2019.pdf",
+      "sha256": "5692a5514787a8c6727b4ff3b726a3385798bc68e12138d1d4af83947e2acf6e",
+      "url": "https://arxiv.org/pdf/1810.04805v2"
+    },
+    {
+      "title": "Swin Transformer: Hierarchical Vision Transformer using Shifted Windows",
+      "file": "Liu_Swin_Transformer_Hierarchical_Vision_Transformer_Using_Shifted_Windows_ICCV_2021_paper.pdf",
+      "sha256": "0f77d1635bdbb040bc5f9174ddbda63b5ca17ffab0459b55dfa4148f9916f833",
+      "url": "https://openaccess.thecvf.com/content/ICCV2021/papers/Liu_Swin_Transformer_Hierarchical_Vision_Transformer_Using_Shifted_Windows_ICCV_2021_paper.pdf"
+    },
+    {
+      "title": "Multiscale Vision Transformers",
+      "file": "Fan_Multiscale_Vision_Transformers_ICCV_2021_paper.pdf",
+      "sha256": "23c4105dda1b59e614b4368c43bda84c9462d6629271142c8a8ea396c23d6d19",
+      "url": "https://openaccess.thecvf.com/content/ICCV2021/papers/Fan_Multiscale_Vision_Transformers_ICCV_2021_paper.pdf"
+    }
+  ],
+  "cases": [
+    {
+      "id": "followup-ensemble",
+      "kind": "followup",
+      "history": [["Qual é o erro top-5 do ResNet-152 como modelo único na validação do ImageNet?", "4,49% de erro top-5 [1]."]],
+      "question": "E o do ensemble no conjunto de teste?",
+      "standalone": "Qual é o erro top-5 do ensemble de ResNets no conjunto de teste do ImageNet?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 1, "text": "An ensemble of these residual nets achieves 3.57% error on the ImageNet test set"}
+      ]
+    },
+    {
+      "id": "followup-weight-decay",
+      "kind": "followup",
+      "history": [["Qual mini-batch foi usado no treino do ResNet no ImageNet?", "Um mini-batch de 256 [1]."]],
+      "question": "E o weight decay?",
+      "standalone": "Qual weight decay foi usado no treino do ResNet no ImageNet?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 4, "text": "use a weight decay of 0.0001 and a momentum of 0.9"}
+      ]
+    },
+    {
+      "id": "followup-learning-rate",
+      "kind": "followup",
+      "history": [["Qual weight decay e momentum foram usados no treino do ResNet no ImageNet?", "Weight decay de 0,0001 e momentum de 0,9 [1]."]],
+      "question": "E a taxa de aprendizado, como ela muda?",
+      "standalone": "Qual é a taxa de aprendizado inicial no treino do ResNet no ImageNet e como ela muda?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 4, "text": "The learning rate starts from 0.1 and is divided by 10 when the error plateaus"}
+      ]
+    },
+    {
+      "id": "followup-bottleneck",
+      "kind": "followup",
+      "history": [["Quantos FLOPs tem o ResNet de 152 camadas?", "11,3 bilhões de FLOPs [1]."]],
+      "question": "Quais camadas formam o bloco dele?",
+      "standalone": "Quais camadas formam o bloco bottleneck do ResNet de 152 camadas?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 6, "text": "The three layers are 1×1, 3×3, and 1×1 convolutions"}
+      ]
+    },
+    {
+      "id": "followup-flops",
+      "kind": "followup",
+      "history": [["Quais camadas formam o bloco bottleneck do ResNet-50/101/152?", "Convoluções 1×1, 3×3 e 1×1 [1]."]],
+      "question": "E quantos FLOPs tem a de 152 camadas?",
+      "standalone": "Quantos FLOPs tem o ResNet de 152 camadas?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 7, "text": "the 152-layer ResNet (11.3 billion FLOPs)"}
+      ]
+    },
+    {
+      "id": "followup-cifar-error",
+      "kind": "followup",
+      "history": [["Quantas imagens de treino e de teste tem o CIFAR-10 usado no artigo do ResNet?", "50 mil imagens de treino e 10 mil de teste [1]."]],
+      "question": "Qual erro o ResNet de 110 camadas consegue nele?",
+      "standalone": "Qual erro o ResNet de 110 camadas alcança no CIFAR-10?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 7, "text": "ResNet 110 1.7M 6.43"}
+      ]
+    },
+    {
+      "id": "followup-cifar-size",
+      "kind": "followup",
+      "history": [["Qual erro o ResNet de 110 camadas alcança no CIFAR-10?", "6,43% de erro, com 1,7M de parâmetros [1]."]],
+      "question": "Quantas imagens de treino tem esse conjunto?",
+      "standalone": "Quantas imagens de treino e de teste tem o CIFAR-10 usado no artigo do ResNet?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 7, "text": "which consists of 50k training images and 10k testing images in 10 classes"}
+      ]
+    },
+    {
+      "id": "followup-coco-map",
+      "kind": "followup",
+      "history": [["Que melhoria relativa as representações residuais trazem na detecção de objetos do COCO?", "Uma melhoria relativa de 28% [1]."]],
+      "question": "E qual mAP@[.5, .95] o ResNet-101 atinge lá?",
+      "standalone": "Qual mAP@[.5, .95] o ResNet-101 atinge na validação do COCO (Tabela 8)?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 8, "text": "ResNet-101 48.4 27.2"}
+      ]
+    },
+    {
+      "id": "followup-coco-gain",
+      "kind": "followup",
+      "history": [["Qual mAP@[.5, .95] o ResNet-101 atinge na validação do COCO?", "27,2 de mAP@[.5, .95] [1]."]],
+      "question": "Quanto isso melhora em termos relativos?",
+      "standalone": "Que melhoria relativa as representações residuais trazem na detecção de objetos do COCO?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 1, "text": "we obtain a 28% relative improvement on the COCO object detection dataset"}
+      ]
+    },
+    {
+      "id": "followup-highway",
+      "kind": "followup",
+      "history": [["Como funcionam os atalhos (shortcut connections) do ResNet?", "Fazem um mapeamento identidade, e a saída deles é somada à das camadas empilhadas [1]."]],
+      "question": "E qual a diferença para os das highway networks?",
+      "standalone": "Qual é a diferença entre os atalhos do ResNet e os das highway networks?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 2, "text": "present shortcut connections with gating functions"}
+      ]
+    },
+    {
+      "id": "followup-option-b",
+      "kind": "followup",
+      "history": [["Como funcionam os atalhos (shortcut connections) do ResNet?", "Fazem um mapeamento identidade, e a saída deles é somada à das camadas empilhadas [1]."]],
+      "question": "O que é a opção B deles?",
+      "standalone": "O que é a opção B de atalhos no artigo do ResNet?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 6, "text": "(B) projection shortcuts are used for increasing dimensions, and other shortcuts are identity"}
+      ]
+    },
+    {
+      "id": "followup-overfitting",
+      "kind": "followup",
+      "history": [["Que problema aparece quando se aumenta a profundidade de redes planas?", "O problema da degradação: a acurácia satura e depois cai rapidamente [1]."]],
+      "question": "Ele é causado por overfitting?",
+      "standalone": "O problema da degradação de redes profundas é causado por overfitting?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 1, "text": "such degradation is not caused by overfitting"}
+      ]
+    },
+    {
+      "id": "followup-solution",
+      "kind": "followup",
+      "history": [["Por que redes mais profundas às vezes têm desempenho pior?", "Por causa da degradação, que não é causada por overfitting [1]."]],
+      "question": "Como os autores resolvem isso?",
+      "standalone": "Como os autores resolvem o problema da degradação?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 2, "text": "we address the degradation problem by introducing a deep residual learning framework"}
+      ]
+    },
+    {
+      "id": "followup-competition",
+      "kind": "followup",
+      "history": [["Qual é a ideia principal do artigo do ResNet?", "Reformular as camadas para aprender funções residuais em relação às entradas das camadas [1]."]],
+      "question": "Esse método ganhou alguma competição?",
+      "standalone": "O método das redes residuais ganhou alguma competição?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 1, "text": "This result won the 1st place on the ILSVRC 2015 classification task"}
+      ]
+    },
+    {
+      "id": "followup-learning-rate-en",
+      "kind": "followup",
+      "history": [["What mini-batch size was used to train the ResNet models on ImageNet?", "A mini-batch size of 256 [1]."]],
+      "question": "And the learning rate?",
+      "standalone": "What learning rate was used to train ResNet on ImageNet and how does it change?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 4, "text": "The learning rate starts from 0.1 and is divided by 10 when the error plateaus"}
+      ]
+    },
+    {
+      "id": "followup-single-model-en",
+      "kind": "followup",
+      "history": [["How many FLOPs does the 152-layer ResNet have?", "11.3 billion FLOPs [1]."]],
+      "question": "And what is its single-model top-5 validation error?",
+      "standalone": "What is the single-model top-5 validation error of the 152-layer ResNet on ImageNet?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 7, "text": "single-model top-5 validation error of 4.49%"}
+      ]
+    },
+    {
+      "id": "followup-ensemble-en",
+      "kind": "followup",
+      "history": [["What is the single-model top-5 validation error of ResNet-152 on ImageNet?", "4.49% top-5 error [1]."]],
+      "question": "What about the ensemble on the test set?",
+      "standalone": "What top-5 error does the ResNet ensemble obtain on the ImageNet test set?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 1, "text": "An ensemble of these residual nets achieves 3.57% error on the ImageNet test set"}
+      ]
+    },
+    {
+      "id": "followup-vgg-learning-rate",
+      "kind": "followup",
+      "history": [["Qual weight decay foi usado no treino do VGG?", "5·10⁻⁴ [1]."]],
+      "question": "E a taxa de aprendizado inicial?",
+      "standalone": "Qual foi a taxa de aprendizado inicial no treino do VGG?",
+      "evidence": [
+        {"source": "Simonyan_VGG_Very_Deep_Convolutional_Networks_ICLR_2015.pdf", "page": 4, "text": "The learning rate was initially set to 10-2, and then decreased by a factor of 10"}
+      ]
+    },
+    {
+      "id": "followup-vgg-post-submission",
+      "kind": "followup",
+      "history": [["Qual erro top-5 de teste a submissão do VGG ao ILSVRC-2014 obteve?", "7,3% de erro top-5 com 7 modelos [1]."]],
+      "question": "E depois da submissão?",
+      "standalone": "Para quanto o VGG baixou o erro top-5 depois da submissão ao ILSVRC-2014?",
+      "evidence": [
+        {"source": "Simonyan_VGG_Very_Deep_Convolutional_Networks_ICLR_2015.pdf", "page": 8, "text": "we decreased the error rate to 6.8% using an ensemble of 2 models"}
+      ]
+    },
+    {
+      "id": "followup-vgg-params-en",
+      "kind": "followup",
+      "history": [["What convolution filter size do the VGG networks use?", "3×3 filters in all layers [1]."]],
+      "question": "How many parameters does the deepest one have?",
+      "standalone": "How many parameters does VGG configuration E have?",
+      "evidence": [
+        {"source": "Simonyan_VGG_Very_Deep_Convolutional_Networks_ICLR_2015.pdf", "page": 3, "text": "Number of parameters 133 134 138 144"}
+      ]
+    },
+    {
+      "id": "followup-googlenet-top5",
+      "kind": "followup",
+      "history": [["Quantas camadas tem o GoogLeNet?", "22 camadas com parâmetros [1]."]],
+      "question": "E qual erro top-5 ele obteve no ILSVRC 2014?",
+      "standalone": "Qual erro top-5 o GoogLeNet obteve no ILSVRC 2014?",
+      "evidence": [
+        {"source": "Szegedy_GoogLeNet_Going_Deeper_with_Convolutions_CVPR_2015.pdf", "page": 9, "text": "Our final submission in the challenge obtains a top-5 error of 6.67% on both the validation and testing data"}
+      ]
+    },
+    {
+      "id": "followup-googlenet-learning-rate",
+      "kind": "followup",
+      "history": [["Qual momentum foi usado no treino do GoogLeNet?", "Momentum de 0,9 [1]."]],
+      "question": "E como a taxa de aprendizado diminui?",
+      "standalone": "Como a taxa de aprendizado diminui no treino do GoogLeNet?",
+      "evidence": [
+        {"source": "Szegedy_GoogLeNet_Going_Deeper_with_Convolutions_CVPR_2015.pdf", "page": 8, "text": "asynchronous stochastic gradient descent with 0.9 momentum [17], fixed learning rate schedule (decreasing the learning rate by 4% every 8 epochs)"}
+      ]
+    },
+    {
+      "id": "followup-transformer-training",
+      "kind": "followup",
+      "history": [["Qual BLEU o Transformer obtém no WMT 2014 inglês-alemão?", "28,4 BLEU [1]."]],
+      "question": "E quanto tempo levou o treino?",
+      "standalone": "Quanto tempo levou o treino do Transformer grande?",
+      "evidence": [
+        {"source": "Vaswani_Attention_Is_All_You_Need_NIPS_2017.pdf", "page": 8, "text": "Training took 3.5 days on 8 P100 GPUs"},
+        {"source": "Vaswani_Attention_Is_All_You_Need_NIPS_2017.pdf", "page": 7, "text": "The big models were trained for 300,000 steps (3.5 days)"}
+      ]
+    },
+    {
+      "id": "followup-transformer-layers",
+      "kind": "followup",
+      "history": [["Quantas cabeças de atenção o Transformer usa?", "8 cabeças [1]."]],
+      "question": "E quantas camadas tem o encoder?",
+      "standalone": "Quantas camadas tem o encoder do Transformer?",
+      "evidence": [
+        {"source": "Vaswani_Attention_Is_All_You_Need_NIPS_2017.pdf", "page": 3, "text": "The encoder is composed of a stack of N = 6 identical layers"}
+      ]
+    },
+    {
+      "id": "followup-transformer-warmup",
+      "kind": "followup",
+      "history": [["Qual otimizador foi usado no treino do Transformer?", "Adam com β1 = 0,9 e β2 = 0,98 [1]."]],
+      "question": "Quantos passos de warmup?",
+      "standalone": "Quantos passos de warmup foram usados no treino do Transformer?",
+      "evidence": [
+        {"source": "Vaswani_Attention_Is_All_You_Need_NIPS_2017.pdf", "page": 7, "text": "We used warmup_steps = 4000"}
+      ]
+    },
+    {
+      "id": "followup-bert-weight-decay",
+      "kind": "followup",
+      "history": [["Que porcentagem dos tokens o BERT mascara no pré-treino?", "15% dos tokens [1]."]],
+      "question": "E qual weight decay foi usado?",
+      "standalone": "Qual weight decay foi usado no pré-treino do BERT?",
+      "evidence": [
+        {"source": "Devlin_BERT_Pretraining_Deep_Bidirectional_Transformers_NAACL_2019.pdf", "page": 13, "text": "L2 weight decay of 0.01"}
+      ]
+    },
+    {
+      "id": "followup-bert-layers",
+      "kind": "followup",
+      "history": [["Quantos parâmetros tem o BERT BASE?", "110M parâmetros [1]."]],
+      "question": "E quantas camadas ele tem?",
+      "standalone": "Quantas camadas tem o BERT BASE?",
+      "evidence": [
+        {"source": "Devlin_BERT_Pretraining_Deep_Bidirectional_Transformers_NAACL_2019.pdf", "page": 3, "text": "BERT BASE (L=12, H=768, A=12, Total Parameters=110M) and BERT LARGE (L=24, H=1024, A=16, Total Parameters=340M)"}
+      ]
+    },
+    {
+      "id": "followup-bert-squad-en",
+      "kind": "followup",
+      "history": [["What GLUE score does BERT reach?", "80.5 [1]."]],
+      "question": "And on SQuAD v1.1?",
+      "standalone": "What SQuAD v1.1 Test F1 does BERT reach?",
+      "evidence": [
+        {"source": "Devlin_BERT_Pretraining_Deep_Bidirectional_Transformers_NAACL_2019.pdf", "page": 1, "text": "SQuAD v1.1 question answering Test F1 to 93.2"}
+      ]
+    },
+    {
+      "id": "followup-swin-top1",
+      "kind": "followup",
+      "history": [["Qual o tamanho de janela padrão do Swin Transformer?", "M = 7 [1]."]],
+      "question": "E qual acurácia top-1 ele alcança no ImageNet-1K?",
+      "standalone": "Qual acurácia top-1 o Swin Transformer alcança no ImageNet-1K?",
+      "evidence": [
+        {"source": "Liu_Swin_Transformer_Hierarchical_Vision_Transformer_Using_Shifted_Windows_ICCV_2021_paper.pdf", "page": 1, "text": "87.3 top-1 accuracy on ImageNet-1K"},
+        {"source": "Liu_Swin_Transformer_Hierarchical_Vision_Transformer_Using_Shifted_Windows_ICCV_2021_paper.pdf", "page": 2, "text": "It also achieves a top-1 accuracy of 87.3% on ImageNet-1K image classification"},
+        {"source": "Liu_Swin_Transformer_Hierarchical_Vision_Transformer_Using_Shifted_Windows_ICCV_2021_paper.pdf", "page": 6, "text": "The larger Swin-L model achieves 87.3% top-1 accuracy"}
+      ]
+    },
+    {
+      "id": "followup-swin-weight-decay",
+      "kind": "followup",
+      "history": [["Qual otimizador o Swin usa no treino no ImageNet-1K?", "AdamW por 300 épocas [1]."]],
+      "question": "E o weight decay?",
+      "standalone": "Qual weight decay foi usado no treino do Swin no ImageNet-1K?",
+      "evidence": [
+        {"source": "Liu_Swin_Transformer_Hierarchical_Vision_Transformer_Using_Shifted_Windows_ICCV_2021_paper.pdf", "page": 6, "text": "weight decay of 0.05 are used"}
+      ]
+    },
+    {
+      "id": "followup-swin-coco-en",
+      "kind": "followup",
+      "history": [["What top-1 accuracy does Swin-L reach on ImageNet-1K?", "87.3% [1]."]],
+      "question": "And the box AP on COCO?",
+      "standalone": "What box AP does Swin Transformer reach on COCO test-dev?",
+      "evidence": [
+        {"source": "Liu_Swin_Transformer_Hierarchical_Vision_Transformer_Using_Shifted_Windows_ICCV_2021_paper.pdf", "page": 1, "text": "58.7 box AP and 51.1 mask AP on COCO testdev"},
+        {"source": "Liu_Swin_Transformer_Hierarchical_Vision_Transformer_Using_Shifted_Windows_ICCV_2021_paper.pdf", "page": 2, "text": "Its 58.7 box AP and 51.1 mask AP on the COCO test-dev set"},
+        {"source": "Liu_Swin_Transformer_Hierarchical_Vision_Transformer_Using_Shifted_Windows_ICCV_2021_paper.pdf", "page": 7, "text": "Our best model achieves 58.7 box AP and 51.1 mask AP on COCO test-dev"}
+      ]
+    },
+    {
+      "id": "followup-mvit-params",
+      "kind": "followup",
+      "history": [["Qual acurácia top-1 o MViT-B alcança no Kinetics-400?", "78,4% [1]."]],
+      "question": "E quantos parâmetros ele tem?",
+      "standalone": "Quantos parâmetros tem o MViT-B?",
+      "evidence": [
+        {"source": "Fan_Multiscale_Vision_Transformers_ICCV_2021_paper.pdf", "page": 5, "text": "MViT-B with 70.5G FLOPs, 36.5M param"},
+        {"source": "Fan_Multiscale_Vision_Transformers_ICCV_2021_paper.pdf", "page": 6, "text": "MViT-B, 16×4 - 78.4 93.5 70.5×1×5 36.6"}
+      ]
+    },
+    {
+      "id": "followup-mvit-epochs-en",
+      "kind": "followup",
+      "history": [["Is MViT pre-trained on ImageNet?", "No, it is trained from scratch on Kinetics [1]."]],
+      "question": "For how many epochs is it trained?",
+      "standalone": "For how many epochs is MViT trained on Kinetics?",
+      "evidence": [
+        {"source": "Fan_Multiscale_Vision_Transformers_ICCV_2021_paper.pdf", "page": 6, "text": "For Kinetics, we train for 200 epochs"}
+      ]
+    },
+    {
+      "id": "followup-other-paper-vgg",
+      "kind": "followup",
+      "history": [["Qual é o erro top-5 do ResNet-152 como modelo único na validação do ImageNet?", "4,49% [1]."]],
+      "question": "E o do VGG com uma rede só?",
+      "standalone": "Qual é o erro top-5 do VGG com uma rede só?",
+      "evidence": [
+        {"source": "Simonyan_VGG_Very_Deep_Convolutional_Networks_ICLR_2015.pdf", "page": 8, "text": "our architecture achieves the best result (7.0% test error), outperforming a single GoogLeNet by 0.9%"}
+      ]
+    },
+    {
+      "id": "followup-other-paper-bert",
+      "kind": "followup",
+      "history": [["Qual weight decay foi usado no treino do ResNet no ImageNet?", "0,0001 [1]."]],
+      "question": "E no BERT?",
+      "standalone": "Qual weight decay foi usado no pré-treino do BERT?",
+      "evidence": [
+        {"source": "Devlin_BERT_Pretraining_Deep_Bidirectional_Transformers_NAACL_2019.pdf", "page": 13, "text": "L2 weight decay of 0.01"}
+      ]
+    },
+    {
+      "id": "followup-other-paper-vgg-depth",
+      "kind": "followup",
+      "history": [["Quantas camadas tem o GoogLeNet?", "22 camadas [1]."]],
+      "question": "E o VGG mais profundo?",
+      "standalone": "Quantas camadas de pesos tem a configuração mais profunda do VGG?",
+      "evidence": [
+        {"source": "Simonyan_VGG_Very_Deep_Convolutional_Networks_ICLR_2015.pdf", "page": 2, "text": "to 19 weight layers in the network E (16 conv. and 3 FC layers)"}
+      ]
+    },
+    {
+      "id": "followup-other-paper-bert-en",
+      "kind": "followup",
+      "history": [["What batch size was used to train Swin on ImageNet-1K?", "1024 [1]."]],
+      "question": "What about BERT?",
+      "standalone": "What batch size was used to pre-train BERT?",
+      "evidence": [
+        {"source": "Devlin_BERT_Pretraining_Deep_Bidirectional_Transformers_NAACL_2019.pdf", "page": 13, "text": "We train with batch size of 256 sequences"}
+      ]
+    },
+    {
+      "id": "switch-cifar-size",
+      "kind": "switch",
+      "history": [["Qual mini-batch foi usado no treino do ResNet no ImageNet?", "Um mini-batch de 256 [1]."]],
+      "question": "Quantas imagens de treino e de teste tem o CIFAR-10 usado no artigo do ResNet?",
+      "standalone": "Quantas imagens de treino e de teste tem o CIFAR-10 usado no artigo do ResNet?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 7, "text": "which consists of 50k training images and 10k testing images in 10 classes"}
+      ]
+    },
+    {
+      "id": "switch-option-b",
+      "kind": "switch",
+      "history": [["Qual é o erro top-5 do ResNet-152 como modelo único na validação do ImageNet?", "4,49% de erro top-5 [1]."]],
+      "question": "O que é a opção B de atalhos no artigo do ResNet?",
+      "standalone": "O que é a opção B de atalhos no artigo do ResNet?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 6, "text": "(B) projection shortcuts are used for increasing dimensions, and other shortcuts are identity"}
+      ]
+    },
+    {
+      "id": "switch-degradation",
+      "kind": "switch",
+      "history": [["Quantos FLOPs tem o ResNet de 152 camadas?", "11,3 bilhões de FLOPs [1]."]],
+      "question": "Que problema aparece quando se aumenta a profundidade de redes planas, sem atalhos?",
+      "standalone": "Que problema aparece quando se aumenta a profundidade de redes planas, sem atalhos?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 1, "text": "such degradation is not caused by overfitting"}
+      ]
+    },
+    {
+      "id": "switch-learning-rate",
+      "kind": "switch",
+      "history": [["Como funcionam os atalhos (shortcut connections) do ResNet?", "Fazem um mapeamento identidade, e a saída deles é somada à das camadas empilhadas [1]."]],
+      "question": "Qual é a taxa de aprendizado inicial no treino do ResNet no ImageNet e como ela muda?",
+      "standalone": "Qual é a taxa de aprendizado inicial no treino do ResNet no ImageNet e como ela muda?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 4, "text": "The learning rate starts from 0.1 and is divided by 10 when the error plateaus"}
+      ]
+    },
+    {
+      "id": "switch-coco-map-en",
+      "kind": "switch",
+      "history": [["What mini-batch size was used to train the ResNet models on ImageNet?", "A mini-batch size of 256 [1]."]],
+      "question": "In Table 8, what mAP@[.5, .95] does ResNet-101 achieve on the COCO validation set?",
+      "standalone": "In Table 8, what mAP@[.5, .95] does ResNet-101 achieve on the COCO validation set?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 8, "text": "ResNet-101 48.4 27.2"}
+      ]
+    },
+    {
+      "id": "switch-cifar110-en",
+      "kind": "switch",
+      "history": [["Which problem do the authors address by introducing residual learning?", "The degradation problem [1]."]],
+      "question": "On CIFAR-10 (Table 6), what error does the 110-layer ResNet reach?",
+      "standalone": "On CIFAR-10 (Table 6), what error does the 110-layer ResNet reach?",
+      "evidence": [
+        {"source": "He_Deep_Residual_Learning_CVPR_2016_paper.pdf", "page": 7, "text": "ResNet 110 1.7M 6.43"}
+      ]
+    },
+    {
+      "id": "switch-bert-mask",
+      "kind": "switch",
+      "history": [["Qual weight decay foi usado no treino do ResNet no ImageNet?", "0,0001 [1]."]],
+      "question": "Que porcentagem dos tokens o BERT mascara no pré-treino?",
+      "standalone": "Que porcentagem dos tokens o BERT mascara no pré-treino?",
+      "evidence": [
+        {"source": "Devlin_BERT_Pretraining_Deep_Bidirectional_Transformers_NAACL_2019.pdf", "page": 4, "text": "we mask 15% of all WordPiece tokens in each sequence at random"}
+      ]
+    },
+    {
+      "id": "switch-googlenet-depth",
+      "kind": "switch",
+      "history": [["Qual box AP o Swin Transformer alcança no COCO?", "58,7 [1]."]],
+      "question": "Quantas camadas tem o GoogLeNet?",
+      "standalone": "Quantas camadas tem o GoogLeNet?",
+      "evidence": [
+        {"source": "Szegedy_GoogLeNet_Going_Deeper_with_Convolutions_CVPR_2015.pdf", "page": 1, "text": "called GoogLeNet, a 22 layers deep network"},
+        {"source": "Szegedy_GoogLeNet_Going_Deeper_with_Convolutions_CVPR_2015.pdf", "page": 6, "text": "The network is 22 layers deep when counting only layers with parameters"}
+      ]
+    },
+    {
+      "id": "switch-vgg-filters-en",
+      "kind": "switch",
+      "history": [["What BLEU score does the Transformer achieve on WMT 2014 English-German?", "28.4 BLEU [1]."]],
+      "question": "What convolution filter size do the VGG networks use?",
+      "standalone": "What convolution filter size do the VGG networks use?",
+      "evidence": [
+        {"source": "Simonyan_VGG_Very_Deep_Convolutional_Networks_ICLR_2015.pdf", "page": 1, "text": "which is feasible due to the use of very small (3 × 3) convolution filters in all layers"}
+      ]
+    },
+    {
+      "id": "switch-mvit-k400",
+      "kind": "switch",
+      "history": [["Qual score GLUE o BERT alcança?", "80,5 [1]."]],
+      "question": "Qual acurácia top-1 o MViT-B alcança no Kinetics-400?",
+      "standalone": "Qual acurácia top-1 o MViT-B alcança no Kinetics-400?",
+      "evidence": [
+        {"source": "Fan_Multiscale_Vision_Transformers_ICCV_2021_paper.pdf", "page": 6, "text": "Our base model, MViT-B provides 78.4%"},
+        {"source": "Fan_Multiscale_Vision_Transformers_ICCV_2021_paper.pdf", "page": 6, "text": "MViT-B, 16×4 - 78.4 93.5"}
+      ]
+    },
+    {
+      "id": "switch-swin-window-en",
+      "kind": "switch",
+      "history": [["How many parameters does VGG configuration E have?", "144M [1]."]],
+      "question": "What window size does Swin Transformer use by default?",
+      "standalone": "What window size does Swin Transformer use by default?",
+      "evidence": [
+        {"source": "Liu_Swin_Transformer_Hierarchical_Vision_Transformer_Using_Shifted_Windows_ICCV_2021_paper.pdf", "page": 5, "text": "The window size is set to M = 7 by default"}
+      ]
+    },
+    {
+      "id": "switch-transformer-layers-en",
+      "kind": "switch",
+      "history": [["How many layers deep is GoogLeNet?", "22 layers [1]."]],
+      "question": "How many layers does the Transformer encoder have?",
+      "standalone": "How many layers does the Transformer encoder have?",
+      "evidence": [
+        {"source": "Vaswani_Attention_Is_All_You_Need_NIPS_2017.pdf", "page": 3, "text": "The encoder is composed of a stack of N = 6 identical layers"}
+      ]
+    }
+  ]
+}

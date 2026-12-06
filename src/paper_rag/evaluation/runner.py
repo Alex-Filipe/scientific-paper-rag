@@ -262,11 +262,7 @@ class GenerationEvaluator:
 
 
 def is_gold(chunk: Document, case: GenerationCase) -> bool:
-    page = chunk.metadata.get("page")
-    return any(
-        contains_evidence(chunk.page_content, page if isinstance(page, int) else None, evidence)
-        for evidence in case.evidence
-    )
+    return any(contains_evidence(chunk, evidence) for evidence in case.evidence)
 
 
 RETRIEVAL_NODES = ("retrieve", "rerank")
@@ -309,15 +305,9 @@ def check_dataset_against_index(dataset: GenerationDataset, chunks: Sequence[Doc
     corpus = "\n".join(chunk.page_content for chunk in chunks)
     for case in dataset.cases:
         for evidence in case.evidence:
-            if not any(
-                contains_evidence(
-                    chunk.page_content,
-                    page if isinstance(page := chunk.metadata.get("page"), int) else None,
-                    evidence,
-                )
-                for chunk in chunks
-            ):
+            if not any(contains_evidence(chunk, evidence) for chunk in chunks):
                 where = f" (p. {evidence.page})" if evidence.page else ""
+                where += f" in {evidence.source}" if evidence.source else ""
                 problems.append(f"{case.id}: quote not found{where}: {evidence.text!r}")
         for group in case.facts:
             if not any(contains_fact(corpus, alternative) for alternative in group):

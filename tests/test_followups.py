@@ -28,7 +28,7 @@ def write_dataset(folder: Path, **case_overrides: object) -> Path:
         "history": [["How many FLOPs does ResNet-152 have?", "11.3 billion [1]."]],
         "question": "How many classes does it have?",
         "standalone": "How many classes does CIFAR-10 have?",
-        "evidence": [{"text": "in 10 classes"}],
+        "evidence": [{"source": "cifar", "text": "in 10 classes"}],
     } | case_overrides
     switch = {
         "id": "switch",
@@ -36,7 +36,7 @@ def write_dataset(folder: Path, **case_overrides: object) -> Path:
         "history": [["How many classes does CIFAR-10 have?", "10 [1]."]],
         "question": "What top-5 error does ResNet-152 reach?",
         "standalone": "What top-5 error does ResNet-152 reach?",
-        "evidence": [{"text": "4.49% top-5 error"}],
+        "evidence": [{"source": "resnet", "text": "4.49% top-5 error"}],
     }
     dataset = {
         "name": "tiny",
@@ -52,10 +52,12 @@ def write_dataset(folder: Path, **case_overrides: object) -> Path:
 
 
 def test_the_repository_dataset_loads() -> None:
-    dataset = load_followup_dataset(Path("evaluation/followups_resnet.json"))
+    dataset = load_followup_dataset(Path("evaluation/followups_papers.json"))
 
-    assert Counter(case.kind for case in dataset.cases) == {"followup": 17, "switch": 6}
+    assert Counter(case.kind for case in dataset.cases) == {"followup": 37, "switch": 12}
+    assert len(dataset.documents) == 7
     assert all(case.history and case.evidence for case in dataset.cases)
+    assert all(quote.source for case in dataset.cases for quote in case.evidence)
     # A subject switch already stands alone: its standalone version is the question itself.
     assert all(c.standalone == c.question for c in dataset.cases if c.kind == "switch")
 
@@ -106,7 +108,9 @@ def test_evaluator_without_a_model_skips_the_rewrite(
 def test_ingest_rejects_evidence_missing_from_the_text(
     tmp_path: Path, make_service: ServiceFactory
 ) -> None:
-    dataset = load_followup_dataset(write_dataset(tmp_path, evidence=[{"text": "100 classes"}]))
+    dataset = load_followup_dataset(
+        write_dataset(tmp_path, evidence=[{"source": "cifar", "text": "100 classes"}])
+    )
     evaluator = FollowupEvaluator(service=make_service(), model=None)
 
     with pytest.raises(ValueError, match="classes"):

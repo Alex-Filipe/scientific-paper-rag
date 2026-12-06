@@ -55,10 +55,14 @@ class PaperDocument:
 
 @dataclass(frozen=True, slots=True)
 class Evidence:
-    """A literal quote that supports the answer; `page` is 1-based (None for inline text)."""
+    """A literal quote that supports the answer; `page` is 1-based (None for inline text).
+
+    `source` names the document the quote comes from; None accepts any (one-paper datasets).
+    """
 
     text: str
     page: int | None = None
+    source: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

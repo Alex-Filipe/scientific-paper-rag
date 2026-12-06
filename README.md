@@ -253,33 +253,39 @@ O CI bloqueia regressões tanto na busca vetorial quanto na híbrida, usando per
 parafraseadas. A versão anterior, implementada sem frameworks, está na tag `v0.1.0-manual`.
 
 A avaliação da **geração** chama o LLM, por isso fica fora do CI. Ela compara o fluxo linear com
-o grafo corretivo em 26 perguntas sobre o artigo do ResNet (diretas, vagas, de tabela, em
-português e sem resposta). O PDF não é versionado: baixe
-[o artigo](https://openaccess.thecvf.com/content_cvpr_2016/papers/He_Deep_Residual_Learning_CVPR_2016_paper.pdf)
-e informe a pasta:
+o grafo corretivo em 70 perguntas sobre sete artigos de temas próximos (ResNet, VGG, GoogLeNet,
+Transformer, BERT, Swin Transformer e MViT): diretas, vagas, de tabela, em português, sem resposta
+e de **atribuição**, que pedem um valor (weight decay, batch, erro no ImageNet) que outros artigos
+também informam. Cada citação esperada diz de qual artigo é. Os PDFs não são versionados: baixe
+os links de `evaluation/generation_papers.json` (conferidos por sha256) numa pasta e informe-a:
 
 ```bash
-RAG_GENERATION_BACKEND=ollama paper-rag evaluate-generation \
-  --papers-dir ~/Downloads --embedding both --runs 3
-paper-rag evaluate-generation --report .data/evaluation/generation-resnet-<data>.jsonl
+RAG_GENERATION_BACKEND=ollama RAG_PDF_PARSER=docling RAG_RERANK=true \
+  paper-rag evaluate-generation --papers-dir <pasta> --config linear --runs 1
+paper-rag evaluate-generation --report .data/evaluation/generation-papers-<data>.jsonl
 ```
 
 O relatório traz acertos, parciais, erradas com citação válida, abstenções corretas e falsas,
 `fallback`, falsos negativos do `grade`, chamadas ao LLM, tokens e latência por pergunta, além de
 uma comparação pareada com o fluxo linear. Os vereditos são lexicais (fatos esperados na
-resposta); confira as respostas no JSONL gerado.
+resposta); confira as respostas no JSONL gerado. Com o `qwen2.5:1.5b-instruct`, o fluxo linear
+acerta 34 de 62 respondíveis (revisão manual) e só 2 de 8 de atribuição: o erro mais comum é
+pegar o número de outro artigo ou de outro experimento, com citação válida. Detalhes em
+[Avaliação da geração](docs/architecture.md#com-vários-artigos).
 
 As perguntas de **continuação** ("e o top-1?") têm uma avaliação da busca própria, também fora
-do CI: 23 casos sobre o mesmo artigo (17 continuações e 6 trocas de assunto), cada um com a
-conversa anterior. O comando busca cada pergunta de quatro formas (como foi digitada, colada à
+do CI: 49 casos sobre os mesmos sete artigos (37 continuações e 12 trocas de assunto), cada um
+com a conversa anterior. O comando busca cada pergunta de quatro formas (como foi digitada, colada à
 anterior, reescrita pelo nó `contextualize` e reescrita à mão) e conta em quantos casos o
 trecho-gabarito ficou no top-k:
 
 ```bash
 RAG_GENERATION_BACKEND=ollama RAG_PDF_PARSER=docling RAG_RERANK=true \
-  paper-rag evaluate-followups --papers-dir ~/Downloads
+  paper-rag evaluate-followups --papers-dir <pasta>
 ```
 
-Com um artigo só, a reescrita do `qwen2.5:1.5b-instruct` empata com a pergunta como foi digitada
-(13 de 17 continuações); a versão escrita à mão chega a 16. Os resultados e o porquê da memória
-ligada estão em [Memória da conversa](docs/architecture.md#memória-da-conversa).
+Com um artigo só, a reescrita do `qwen2.5:1.5b-instruct` empatava com a pergunta como foi
+digitada. Com sete, o assunto deixa de estar implícito e ela acha o trecho em 18 de 37
+continuações, contra 12 da pergunta digitada e 22 da versão escrita à mão; perde 1 de 12 trocas de
+assunto. Por isso a memória fica ligada. Os resultados estão em
+[Memória da conversa](docs/architecture.md#memória-da-conversa).

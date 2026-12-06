@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from conftest import ServiceFactory, fake_cross_encoder, make_pdf
 from langchain_core.callbacks import CallbackManagerForLLMRun
+from langchain_core.documents import Document
 from langchain_core.language_models import SimpleChatModel
 from langchain_core.messages import BaseMessage
 from pytest import MonkeyPatch
@@ -29,7 +30,7 @@ from paper_rag.service import RagService, build_service
 from paper_rag.settings import Settings
 
 BASELINE = Path("evaluation/generation_baseline.json")
-RESNET = Path("evaluation/generation_resnet.json")
+PAPERS = Path("evaluation/generation_papers.json")
 
 
 class RoutedChatModel(SimpleChatModel):
@@ -88,14 +89,41 @@ def evaluator_for(
 
 
 def test_datasets_load() -> None:
-    resnet = load_generation_dataset(RESNET)
-    categories = {case.category for case in resnet.cases}
+    papers = load_generation_dataset(PAPERS)
+    categories = {case.category for case in papers.cases}
 
-    assert len(resnet.cases) == 26
-    assert categories == {"direct", "vague", "table", "portuguese", "unanswerable"}
-    assert sum(not case.answerable for case in resnet.cases) == 5
-    assert resnet.documents[0].file == "He_Deep_Residual_Learning_CVPR_2016_paper.pdf"
+    assert len(papers.cases) == 70
+    assert categories == {"direct", "vague", "table", "portuguese", "attribution", "unanswerable"}
+    assert sum(not case.answerable for case in papers.cases) == 8
+    assert len(papers.documents) == 7
+    assert papers.documents[0].file == "He_Deep_Residual_Learning_CVPR_2016_paper.pdf"
     assert len(load_generation_dataset(BASELINE).cases) == 6
+
+
+def test_dataset_needs_evidence_sources_with_several_documents(tmp_path: Path) -> None:
+    path = tmp_path / "dataset.json"
+    documents = [
+        {"title": "A", "source": "a", "text": "x"},
+        {"title": "B", "source": "b", "text": "y"},
+    ]
+    case = {"id": "a", "category": "c", "question": "q", "reference_answer": "r", "facts": ["x"]}
+
+    for evidence, message in [
+        ({"text": "x"}, "needs a source"),
+        ({"text": "x", "source": "c"}, "not a dataset document"),
+    ]:
+        path.write_text(
+            json.dumps({"documents": documents, "cases": [case | {"evidence": [evidence]}]})
+        )
+        with pytest.raises(ValueError, match=message):
+            load_generation_dataset(path)
+
+    path.write_text(
+        json.dumps(
+            {"documents": documents, "cases": [case | {"evidence": [{"text": "x", "source": "a"}]}]}
+        )
+    )
+    assert load_generation_dataset(path).cases[0].evidence[0].source == "a"
 
 
 @pytest.mark.parametrize(
@@ -150,11 +178,18 @@ def test_contains_fact(text: str, fact: str, expected: bool) -> None:
     assert contains_fact(text, fact) is expected
 
 
-def test_evidence_ignores_pdf_spacing_and_checks_page() -> None:
-    evidence = Evidence(text="See Table 2 for details", page=5)
+def test_evidence_ignores_pdf_spacing_and_checks_page_and_source() -> None:
+    evidence = Evidence(text="See Table 2 for details", page=5, source="a.pdf")
 
-    assert contains_evidence("See T able 2 for\ndetails.", 5, evidence)
-    assert not contains_evidence("See T able 2 for details.", 4, evidence)
+    def chunk(text: str, page: int, source: str = "a.pdf") -> Document:
+        return Document(page_content=text, metadata={"page": page, "source": source})
+
+    assert contains_evidence(chunk("See T able 2 for\ndetails.", 5), evidence)
+    assert not contains_evidence(chunk("See T able 2 for details.", 4), evidence)
+    assert not contains_evidence(chunk("See Table 2 for details.", 5, "b.pdf"), evidence)
+    assert contains_evidence(
+        chunk("See Table 2 for details.", 5, "b.pdf"), Evidence(text="See Table 2 for details")
+    )
 
 
 def test_verdicts() -> None:
